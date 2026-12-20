@@ -1,0 +1,55 @@
+#include "workshop.hpp"
+#include <fstream>
+#include <iostream>
+#include <random>
+#include <string>
+
+namespace fs = std::filesystem;
+using namespace gmod::workshop;
+
+// Тестовый процесс проверяет аргументы SteamCMD и имитирует ответы без сети.
+int fake_client(int argc, char** argv) {
+    if (argc != 10 || std::string(argv[1]) != "+force_install_dir" ||
+        std::string(argv[3]) != "+login" || std::string(argv[4]) != "anonymous" ||
+        std::string(argv[5]) != "+workshop_download_item" || std::string(argv[6]) != "4000" ||
+        std::string(argv[8]) != "validate" || std::string(argv[9]) != "+quit") return 2;
+    std::string id = argv[7];
+    if (id == "2") return 1;
+    if (id == "3") return 0;
+    auto folder = fs::path(argv[2]) / "steamapps/workshop/content/4000" / id;
+    fs::create_directories(folder);
+    std::ofstream(folder / "addon.gma", std::ios::binary)
+        << (id == "4" ? "bad!" : "GMAD") << std::string(64, '\0');
+    if (id == "5") std::ofstream(folder / "second.gma") << "bad";
+    return 0;
+}
+
+#define CHECK(expr) do { if (!(expr)) { std::cerr << #expr << '\n'; return 1; } } while (false)
+
+int main(int argc, char** argv) {
+    if (argc > 1) return fake_client(argc, argv);
+    auto client = fs::absolute(argv[0]);
+    auto root = fs::temp_directory_path() / ("pgl test " + std::to_string(std::random_device{}()));
+    CHECK(fs::create_directory(root));
+    struct Cleanup {
+        fs::path path;
+        ~Cleanup() { fs::remove_all(path); }
+    } cleanup{root};
+    CHECK(install(root, client, "1").status == Status::invalid_game);
+    fs::create_directory(root / "garrysmod");
+    std::ofstream(root / "garrysmod/gameinfo.txt") << "test";
+    for (auto item : {"", "0", "1 +quit", "../1", "18446744073709551616",
+                      "https://example.com/?id=123"})
+        CHECK(install(root, client, item).status == Status::invalid_item);
+    CHECK(install(root, root / "missing", "1").status == Status::client_unavailable);
+    for (auto id : {"2", "3"}) CHECK(install(root, client, id).status == Status::download_failed);
+    for (auto id : {"4", "5"}) CHECK(install(root, client, id).status == Status::unsupported_content);
+    auto addons = root / "garrysmod/addons";
+    CHECK(fs::is_empty(addons));
+    auto result = install(root, client, "https://steamcommunity.com/sharedfiles/filedetails/?id=123&l=russian");
+    CHECK(result.status == Status::installed);
+    CHECK(fs::equivalent(result.file, addons / "pgl_123.gma"));
+    CHECK(fs::file_size(result.file) == 68);
+    CHECK(install(root, client, "123").status == Status::already_installed);
+    for (auto& entry : fs::directory_iterator(root)) CHECK(entry.path().filename() == "garrysmod");
+}

@@ -1,1 +1,16 @@
+cmake_minimum_required(VERSION 3.16)
+project(PGL LANGUAGES CXX)
 
+add_library(pgl_backend STATIC src/workshop.cpp)
+target_include_directories(pgl_backend PUBLIC src)
+target_compile_features(pgl_backend PUBLIC cxx_std_17)
+if(MSVC)
+    target_compile_options(pgl_backend PUBLIC /utf-8)
+endif()
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(workshop_test tests/workshop_test.cpp)
+    target_link_libraries(workshop_test PRIVATE pgl_backend)
+    add_test(NAME workshop COMMAND workshop_test)
+endif()
