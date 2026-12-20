@@ -1,5 +1,6 @@
 build/
-*.exe
 *.o
 *.obj
 imgui.ini
+*.exe
+!release/*.exe
