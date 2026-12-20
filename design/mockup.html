@@ -1,28 +1,26 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PGL Launcher — дизайн-макет</title>
+  <title>PGL Launcher — design</title>
   <style>
     :root {
-      --bg: #0b0d10;
-      --bg-soft: #10141a;
-      --panel: #151a22;
-      --panel-2: #1b2230;
-      --line: #252d3b;
-      --line-soft: #1e2530;
-      --text: #f3f6fb;
-      --muted: #93a0b4;
-      --dim: #67748a;
-      --accent: #ff9f1c;
-      --accent-2: #ffcc66;
+      --bg: #0c0e11;
+      --panel: #14171c;
+      --panel-2: #1b1f26;
+      --panel-3: #22272f;
+      --line: #282d36;
+      --line-soft: #1e2229;
+      --text: #e9ecf1;
+      --muted: #99a1ad;
+      --dim: #6b7481;
+      --accent: #ff8a00;
+      --accent-2: #ffb14d;
       --accent-ink: #1a1205;
-      --green: #42d392;
-      --red: #ff6b6b;
-      --radius: 16px;
-      --radius-sm: 10px;
-      --shadow: 0 20px 50px rgba(0, 0, 0, .45);
+      --success: #67c98a;
+      --danger: #e3564f;
+      --mono: "Cascadia Mono", "Cascadia Code", Consolas, "Courier New", monospace;
       color-scheme: dark;
     }
 
@@ -32,459 +30,529 @@
 
     body {
       margin: 0;
-      font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
-      background:
-        radial-gradient(1100px 700px at 18% -10%, rgba(255, 159, 28, .09), transparent 60%),
-        radial-gradient(900px 600px at 100% 0%, rgba(66, 120, 255, .06), transparent 55%),
-        var(--bg);
+      background: var(--bg);
       color: var(--text);
+      font: 13px/1.45 Tahoma, Verdana, "Segoe UI", sans-serif;
       -webkit-font-smoothing: antialiased;
     }
 
-    button, input { font: inherit; }
+    button, input, select { font: inherit; }
+    button { color: inherit; }
+
+    [hidden] { display: none !important; }
 
     ::-webkit-scrollbar { width: 10px; height: 10px; }
     ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: #26303f; border-radius: 999px; border: 2px solid var(--bg); }
-    ::-webkit-scrollbar-thumb:hover { background: #334056; }
+    ::-webkit-scrollbar-thumb { background: #262b33; border-radius: 8px; border: 2px solid var(--bg); }
+    ::-webkit-scrollbar-thumb:hover { background: #343b46; }
 
-    .app {
-      display: grid;
-      grid-template-columns: 252px minmax(0, 1fr);
-      min-height: 100vh;
+    .mono { font-family: var(--mono); }
+
+    .icon {
+      width: 16px;
+      height: 16px;
+      flex: none;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
 
-    /* ---------------------------------------------------------- sidebar */
+    .icon.fill { fill: currentColor; stroke: none; }
+
+    .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+    .dot.ok { background: var(--success); box-shadow: 0 0 8px rgba(103, 201, 138, .55); }
+    .dot.bad { background: var(--danger); box-shadow: 0 0 8px rgba(227, 86, 79, .5); }
+    .dot.warn { background: var(--accent); box-shadow: 0 0 8px rgba(255, 138, 0, .5); }
+
+    /* ---------------------------------------------------------------- window */
+
+    .window {
+      height: 100vh;
+      display: grid;
+      grid-template-rows: 44px minmax(0, 1fr);
+      overflow: hidden;
+    }
+
+    .titlebar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-left: 14px;
+      background: #0a0c0f;
+      border-bottom: 1px solid var(--line-soft);
+      user-select: none;
+    }
+
+    .tb-brand { display: flex; align-items: center; gap: 8px; }
+
+    .logo {
+      width: 24px; height: 24px;
+      display: grid; place-items: center;
+      border-radius: 6px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .tb-title { font-size: 12.5px; font-weight: 600; letter-spacing: .2px; }
+
+    .tb-version {
+      font-family: var(--mono);
+      font-size: 9.5px;
+      color: var(--dim);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+
+    .tb-spacer { flex: 1; }
+
+    .win-btn {
+      width: 45px;
+      height: 44px;
+      display: grid;
+      place-items: center;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      cursor: default;
+    }
+
+    .win-btn:hover { background: #1a1d22; color: var(--text); }
+    .win-btn.close:hover { background: #c42b1c; color: #fff; }
+
+    .body { display: grid; grid-template-columns: 216px minmax(0, 1fr); min-height: 0; }
+
+    /* ---------------------------------------------------------------- sidebar */
 
     .sidebar {
-      position: sticky;
-      top: 0;
-      height: 100vh;
       display: flex;
       flex-direction: column;
-      gap: 26px;
-      padding: 22px 16px;
+      gap: 4px;
+      min-height: 0;
+      padding: 12px 10px;
+      background: #0e1013;
       border-right: 1px solid var(--line-soft);
-      background: linear-gradient(180deg, rgba(17, 21, 28, .9), rgba(11, 13, 16, .92));
-      backdrop-filter: blur(14px);
+      overflow-y: auto;
     }
 
-    .brand { display: flex; align-items: center; gap: 12px; padding: 4px 6px; }
-
-    .brand-mark {
-      width: 42px; height: 42px;
-      display: grid; place-items: center;
-      border-radius: 13px;
-      background: linear-gradient(135deg, #ffc45c, #ff8a00);
-      color: var(--accent-ink);
-      font-weight: 800;
-      font-size: 19px;
-      letter-spacing: -.5px;
-      box-shadow: 0 10px 26px rgba(255, 159, 28, .28), inset 0 1px 0 rgba(255, 255, 255, .45);
+    .nav-section {
+      margin: 10px 9px 5px;
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      color: #545d69;
     }
-
-    .brand-text strong { display: block; font-size: 16px; letter-spacing: .4px; }
-    .brand-text span { display: block; font-size: 11px; color: var(--dim); letter-spacing: 1.4px; text-transform: uppercase; margin-top: 2px; }
-
-    .nav { display: grid; gap: 4px; }
 
     .nav-item {
       width: 100%;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 12px 14px;
-      border: 1px solid transparent;
-      border-radius: 12px;
-      background: transparent;
-      color: var(--muted);
-      font-size: 14.5px;
-      text-align: left;
-      cursor: pointer;
-      transition: background .16s ease, color .16s ease, border-color .16s ease;
-    }
-
-    .nav-item svg { width: 18px; height: 18px; flex: none; opacity: .9; }
-
-    .nav-item:hover { background: rgba(255, 255, 255, .04); color: var(--text); }
-
-    .nav-item.active {
-      color: var(--accent-2);
-      background: linear-gradient(90deg, rgba(255, 159, 28, .16), rgba(255, 159, 28, .03));
-      border-color: rgba(255, 159, 28, .2);
-      box-shadow: inset 0 0 0 1px rgba(255, 159, 28, .06);
-    }
-
-    .kbd {
-      margin-left: auto;
-      font-size: 10.5px;
-      color: var(--dim);
-      border: 1px solid var(--line);
-      background: #0c0f14;
-      border-radius: 6px;
-      padding: 2px 6px;
-      line-height: 1.4;
-    }
-
-    .sidebar-footer { margin-top: auto; }
-
-    .game-status {
+      height: 34px;
       display: flex;
       align-items: center;
       gap: 10px;
-      padding: 12px;
-      border: 1px solid var(--line-soft);
-      border-radius: 12px;
-      background: rgba(255, 255, 255, .02);
+      padding: 0 9px;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12.5px;
+      text-align: left;
+      cursor: pointer;
+      transition: background .14s ease, color .14s ease;
     }
 
-    .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-    .dot.online { background: var(--green); box-shadow: 0 0 12px rgba(66, 211, 146, .7); }
+    .nav-item .icon { width: 17px; height: 17px; }
 
-    .game-status strong { display: block; font-size: 12.5px; font-weight: 600; }
-    .game-status span { display: block; font-size: 11.5px; color: var(--dim); margin-top: 2px; }
+    .nav-item:hover { background: rgba(255, 255, 255, .035); color: var(--text); }
 
-    /* ---------------------------------------------------------- main */
+    .nav-item.active {
+      background: #1a1d22;
+      color: var(--text);
+      box-shadow: inset 2px 0 0 var(--accent);
+    }
 
-    .main { min-width: 0; padding: 0 32px 40px; }
+    .nav-item.active .icon { color: var(--accent); }
 
-    .topbar {
+    .nav-count {
+      margin-left: auto;
+      font-family: var(--mono);
+      font-size: 9.5px;
+      color: var(--dim);
+    }
+
+    .game-chip {
+      margin-top: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 8px;
+      border: 1px solid var(--line-soft);
+      border-radius: 7px;
+      background: #11141a;
+    }
+
+    .game-chip-text { min-width: 0; }
+    .game-chip strong { display: block; font-size: 11px; font-weight: 600; }
+    .game-chip span {
+      display: block;
+      margin-top: 2px;
+      font-family: var(--mono);
+      font-size: 9.5px;
+      color: var(--dim);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ---------------------------------------------------------------- main */
+
+    .main { display: grid; grid-template-rows: 68px minmax(0, 1fr); min-width: 0; min-height: 0; }
+
+    .page-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 20px;
-      padding: 26px 0 22px;
+      padding: 0 24px;
     }
 
-    .eyebrow {
-      font-size: 10px;
-      letter-spacing: 2px;
-      text-transform: uppercase;
-      color: var(--dim);
-    }
+    .page-head h1 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -.2px; }
+    .page-head p { margin: 3px 0 0; font-size: 11.5px; color: var(--muted); }
 
-    .topbar h1 { margin: 4px 0 0; font-size: 26px; letter-spacing: -.5px; }
-
-    .topbar-actions { display: flex; align-items: center; gap: 10px; }
-
-    .icon-btn {
-      width: 38px; height: 38px;
-      display: grid; place-items: center;
-      border-radius: 11px;
-      border: 1px solid var(--line);
-      background: var(--panel);
-      color: var(--muted);
-      cursor: pointer;
-      transition: background .16s ease, color .16s ease;
-    }
-
-    .icon-btn:hover { background: var(--panel-2); color: var(--text); }
-    .icon-btn svg { width: 17px; height: 17px; }
-
-    .avatar {
-      width: 38px; height: 38px;
-      display: grid; place-items: center;
-      border-radius: 50%;
-      background: linear-gradient(135deg, #ffc45c, #ff8a00);
-      color: var(--accent-ink);
-      font-weight: 700;
-      font-size: 14px;
-    }
-
-    /* ---------------------------------------------------------- screens */
+    .content { padding: 0 24px 28px; overflow-y: auto; min-height: 0; }
 
     .screen { display: none; }
-    .screen.active { display: block; animation: fade .28s ease both; }
+    .screen.active { display: block; animation: fade .22s ease both; }
 
     @keyframes fade {
-      from { opacity: 0; transform: translateY(6px); }
+      from { opacity: 0; transform: translateY(4px); }
       to { opacity: 1; transform: none; }
     }
 
-    /* ---------------------------------------------------------- hero */
-
-    .hero {
-      position: relative;
-      overflow: hidden;
-      min-height: 306px;
-      display: flex;
-      align-items: flex-end;
-      padding: 36px;
-      border: 1px solid var(--line);
-      border-radius: 20px;
-      background:
-        radial-gradient(700px 420px at 85% 15%, rgba(255, 159, 28, .2), transparent 65%),
-        radial-gradient(500px 300px at 10% 100%, rgba(66, 120, 255, .12), transparent 70%),
-        linear-gradient(120deg, #1a2028 0%, #141922 55%, #1c1a14 100%);
-      box-shadow: var(--shadow);
-      margin-bottom: 18px;
-    }
-
-    .hero::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background-image:
-        linear-gradient(rgba(255, 255, 255, .025) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255, 255, 255, .025) 1px, transparent 1px);
-      background-size: 44px 44px;
-      mask-image: linear-gradient(90deg, transparent 30%, #000 100%);
-      pointer-events: none;
-    }
-
-    .hero-art {
-      position: absolute;
-      right: -10px;
-      top: 50%;
-      transform: translateY(-50%) rotate(-8deg);
-      font-size: clamp(90px, 12vw, 150px);
-      font-weight: 900;
-      letter-spacing: -8px;
-      line-height: .8;
-      color: rgba(255, 255, 255, .035);
-      user-select: none;
-      pointer-events: none;
-    }
-
-    .hero-content { position: relative; z-index: 2; max-width: 560px; }
-
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 6px 10px;
-      border-radius: 999px;
-      font-size: 10px;
-      letter-spacing: 1.6px;
-      text-transform: uppercase;
-      color: var(--accent-2);
-      background: rgba(255, 159, 28, .12);
-      border: 1px solid rgba(255, 159, 28, .25);
-    }
-
-    .hero h2 {
-      margin: 16px 0 10px;
-      font-size: clamp(30px, 3.4vw, 40px);
-      line-height: 1.06;
-      letter-spacing: -1.2px;
-    }
-
-    .hero p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.55; max-width: 450px; }
-
-    .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
-
-    /* ---------------------------------------------------------- buttons */
+    /* ---------------------------------------------------------------- controls */
 
     .btn {
+      height: 32px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 9px;
-      padding: 12px 18px;
-      border: 1px solid transparent;
-      border-radius: 12px;
-      font-size: 14px;
-      font-weight: 600;
+      gap: 7px;
+      padding: 0 12px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 550;
+      white-space: nowrap;
       cursor: pointer;
-      transition: transform .15s ease, background .15s ease, box-shadow .15s ease;
+      transition: background .14s ease, border-color .14s ease, transform .14s ease;
+    }
+
+    .btn:hover { background: #262b33; border-color: #333a45; }
+    .btn:active { transform: translateY(1px); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+    .btn.primary:hover { background: #ffa333; border-color: #ffa333; }
+
+    .btn.ghost { background: transparent; }
+    .btn.ghost:hover { background: rgba(255, 255, 255, .04); }
+
+    .btn.small { height: 27px; padding: 0 9px; font-size: 11.5px; border-radius: 6px; }
+    .btn.icon-only { width: 32px; padding: 0; flex: none; }
+    .btn.small.icon-only { width: 27px; }
+
+    .btn.installed {
+      background: rgba(103, 201, 138, .08);
+      border-color: rgba(103, 201, 138, .3);
+      color: var(--success);
+    }
+
+    .btn.installed:hover { background: rgba(103, 201, 138, .13); border-color: rgba(103, 201, 138, .4); }
+
+    .input {
+      width: 100%;
+      height: 32px;
+      padding: 0 10px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: #0f1115;
+      color: var(--text);
+      font-size: 12.5px;
+      outline: none;
+      transition: border-color .14s ease, box-shadow .14s ease;
+    }
+
+    .input::placeholder { color: #56606c; }
+    .input:focus { border-color: rgba(255, 138, 0, .55); box-shadow: 0 0 0 3px rgba(255, 138, 0, .1); }
+    .input.mono { font-family: var(--mono); font-size: 11.5px; }
+
+    select.input {
+      width: auto;
+      min-width: 150px;
+      padding-right: 28px;
+      appearance: none;
+      background-image:
+        linear-gradient(45deg, transparent 50%, var(--dim) 50%),
+        linear-gradient(135deg, var(--dim) 50%, transparent 50%);
+      background-position: calc(100% - 14px) 13px, calc(100% - 9px) 13px;
+      background-size: 5px 5px;
+      background-repeat: no-repeat;
+      cursor: pointer;
+    }
+
+    .mini-label { display: block; margin-bottom: 6px; font-size: 10.5px; color: var(--muted); }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 7px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 550;
       white-space: nowrap;
     }
 
-    .btn svg { width: 16px; height: 16px; }
+    .tag .icon { width: 11px; height: 11px; }
+    .tag.ok { color: var(--success); border-color: rgba(103, 201, 138, .3); background: rgba(103, 201, 138, .07); }
+    .tag.bad { color: var(--danger); border-color: rgba(227, 86, 79, .3); background: rgba(227, 86, 79, .07); }
+    .tag.muted { color: var(--dim); }
+    .tag.warn { color: var(--accent-2); border-color: rgba(255, 138, 0, .3); background: rgba(255, 138, 0, .07); }
 
-    .btn.primary {
-      background: linear-gradient(180deg, #ffb64d, #ff9500);
-      color: var(--accent-ink);
-      box-shadow: 0 10px 24px rgba(255, 159, 28, .24), inset 0 1px 0 rgba(255, 255, 255, .4);
+    .link-btn {
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--accent-2);
+      font-size: 11.5px;
+      cursor: pointer;
     }
 
-    .btn.primary:hover { transform: translateY(-1px); box-shadow: 0 14px 30px rgba(255, 159, 28, .3); }
+    .link-btn:hover { text-decoration: underline; }
 
-    .btn.ghost {
-      background: rgba(255, 255, 255, .04);
-      border-color: var(--line);
-      color: var(--text);
-    }
-
-    .btn.ghost:hover { background: rgba(255, 255, 255, .07); }
-
-    .btn.small { padding: 8px 12px; border-radius: 9px; font-size: 12.5px; }
-
-    .btn.installed {
-      background: rgba(66, 211, 146, .1);
-      border-color: rgba(66, 211, 146, .25);
-      color: var(--green);
-    }
-
-    .btn.play { padding: 14px 26px; font-size: 15px; border-radius: 13px; }
-
-    /* ---------------------------------------------------------- stats */
-
-    .stat-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 14px;
-      margin-bottom: 18px;
-    }
-
-    .stat {
-      padding: 18px 18px 16px;
-      border: 1px solid var(--line-soft);
-      border-radius: 14px;
-      background: var(--panel);
-    }
-
-    .stat-label { font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--dim); }
-    .stat-value { font-size: 25px; font-weight: 700; letter-spacing: -.5px; margin: 8px 0 4px; }
-    .stat-value small { font-size: 12px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
-    .stat-note { font-size: 11.5px; color: var(--muted); }
-    .stat-note.up { color: var(--green); }
-
-    /* ---------------------------------------------------------- panels */
-
-    .play-lower { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; }
+    .hint { font-size: 10.5px; color: var(--dim); }
 
     .panel {
-      padding: 20px;
-      border: 1px solid var(--line-soft);
-      border-radius: var(--radius);
-      background: var(--panel);
-    }
-
-    .panel h3 { margin: 0 0 14px; font-size: 14.5px; letter-spacing: -.2px; }
-
-    .recent { display: grid; gap: 10px; }
-
-    .recent-row {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 10px;
-      border-radius: 11px;
-      background: rgba(255, 255, 255, .02);
-      border: 1px solid transparent;
-    }
-
-    .recent-row:hover { border-color: var(--line); }
-
-    .recent-icon {
-      width: 36px; height: 36px;
-      display: grid; place-items: center;
-      border-radius: 9px;
-      font-size: 16px;
-      flex: none;
-    }
-
-    .recent-info strong { display: block; font-size: 12.5px; font-weight: 600; }
-    .recent-info span { display: block; font-size: 11.5px; color: var(--dim); margin-top: 2px; }
-    .recent-time { margin-left: auto; font-size: 11px; color: var(--dim); white-space: nowrap; }
-
-    .tip {
-      display: flex;
-      gap: 12px;
-      padding: 14px;
-      border-radius: 12px;
-      border: 1px dashed rgba(255, 159, 28, .3);
-      background: rgba(255, 159, 28, .05);
-      font-size: 12.5px;
-      line-height: 1.5;
-      color: var(--muted);
-    }
-
-    .tip strong { color: var(--accent-2); display: block; margin-bottom: 3px; }
-    .tip-icon { color: var(--accent); flex: none; margin-top: 1px; }
-
-    /* ---------------------------------------------------------- workshop */
-
-    .section-head {
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 20px;
-      margin-bottom: 18px;
-    }
-
-    .section-head h2 { margin: 0 0 4px; font-size: 24px; letter-spacing: -.6px; }
-    .section-head p { margin: 0; color: var(--muted); font-size: 13.5px; }
-
-    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 18px; }
-
-    .search {
-      flex: 1;
-      min-width: 260px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      height: 42px;
-      padding: 0 14px;
+      padding: 16px;
       border: 1px solid var(--line);
-      border-radius: 12px;
+      border-radius: 10px;
       background: var(--panel);
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .panel-head h3 { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: -.1px; }
+
+    .meta-sep { width: 3px; height: 3px; border-radius: 50%; background: #3d4551; flex: none; }
+
+    /* ---------------------------------------------------------------- play */
+
+    .game-card {
+      display: grid;
+      grid-template-columns: 190px minmax(0, 1fr);
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--panel);
+    }
+
+    .game-cover {
+      position: relative;
+      min-height: 158px;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      border-right: 1px solid var(--line);
+      background: #101318;
+    }
+
+    .game-cover::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, .06) 1px, transparent 0);
+      background-size: 17px 17px;
+      mask-image: linear-gradient(135deg, #000, transparent 75%);
+    }
+
+    .game-cover::after {
+      content: "";
+      position: absolute;
+      right: -50px;
+      bottom: -70px;
+      width: 180px;
+      height: 180px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 138, 0, .22), transparent 65%);
+    }
+
+    .cover-glyph {
+      position: relative;
+      z-index: 1;
+      font-size: 68px;
+      font-weight: 800;
+      letter-spacing: -5px;
+      color: var(--accent);
+      opacity: .92;
+      text-shadow: 0 10px 30px rgba(255, 138, 0, .25);
+    }
+
+    .cover-label {
+      position: absolute;
+      z-index: 2;
+      left: 12px;
+      bottom: 10px;
+      font-family: var(--mono);
+      font-size: 8.5px;
+      letter-spacing: 1.6px;
       color: var(--dim);
     }
 
-    .search svg { width: 16px; height: 16px; flex: none; }
+    .game-info { display: flex; flex-direction: column; gap: 6px; padding: 18px 20px; min-width: 0; }
 
-    .search input {
-      flex: 1;
-      min-width: 0;
-      border: 0;
-      outline: none;
-      background: transparent;
-      color: var(--text);
-      font-size: 14px;
+    .game-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .game-title-row h2 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -.4px; }
+
+    .path {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
-    .search input::placeholder { color: var(--dim); }
+    .game-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 10.5px; color: var(--dim); }
 
-    .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+    .game-actions { display: flex; gap: 6px; margin-top: auto; padding-top: 12px; }
 
-    .chip {
-      padding: 9px 14px;
-      border-radius: 999px;
-      border: 1px solid var(--line);
+    .grid-2 { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr); gap: 12px; margin-top: 12px; }
+
+    .checks { margin-top: 10px; border-top: 1px solid var(--line-soft); padding-top: 4px; }
+
+    .check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 0;
+      font-size: 11.5px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .check input { width: 13px; height: 13px; accent-color: var(--accent); margin: 0; }
+
+    .kv {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 7px 0;
+      border-bottom: 1px solid var(--line-soft);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .kv:last-of-type { border-bottom: 0; }
+    .kv strong { color: var(--text); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+    .meter { height: 4px; margin-top: 10px; border-radius: 3px; background: #232830; overflow: hidden; }
+    .meter span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #ff8a00, #ffb14d); }
+
+    .activity { list-style: none; margin: 0; padding: 0; }
+
+    .activity li {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--line-soft);
+    }
+
+    .activity li:last-child { border-bottom: 0; padding-bottom: 0; }
+
+    .act-icon {
+      width: 28px; height: 28px;
+      display: grid; place-items: center;
+      border-radius: 6px;
+      background: var(--panel-2);
+      color: var(--accent);
+      flex: none;
+    }
+
+    .act-icon .icon { width: 14px; height: 14px; }
+
+    .activity div { min-width: 0; }
+    .activity strong { display: block; font-size: 11.5px; font-weight: 600; }
+    .activity span { display: block; font-size: 10.5px; color: var(--dim); margin-top: 1px; }
+    .activity time { margin-left: auto; font-family: var(--mono); font-size: 9.5px; color: var(--dim); white-space: nowrap; }
+
+    /* ---------------------------------------------------------------- workshop */
+
+    .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+
+    .search { position: relative; flex: 1; min-width: 220px; }
+    .search .icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--dim); width: 15px; height: 15px; }
+    .search .input { padding-left: 32px; }
+
+    .filters { display: flex; gap: 3px; flex-wrap: wrap; margin-bottom: 14px; }
+
+    .filter {
+      height: 26px;
+      padding: 0 10px;
+      border: 1px solid transparent;
+      border-radius: 5px;
       background: transparent;
       color: var(--muted);
-      font-size: 12.5px;
+      font-size: 11.5px;
       cursor: pointer;
-      transition: background .15s ease, color .15s ease, border-color .15s ease;
     }
 
-    .chip:hover { color: var(--text); border-color: #354052; }
+    .filter:hover { color: var(--text); background: rgba(255, 255, 255, .03); }
 
-    .chip.active {
-      background: rgba(255, 159, 28, .14);
-      border-color: rgba(255, 159, 28, .3);
-      color: var(--accent-2);
+    .filter.active {
+      color: var(--text);
+      background: var(--panel-2);
+      border-color: var(--line);
     }
 
-    .card-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(228px, 1fr));
-      gap: 16px;
-    }
+    .mod-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); gap: 10px; }
 
     .mod-card {
       display: flex;
       flex-direction: column;
       overflow: hidden;
-      border: 1px solid var(--line-soft);
-      border-radius: var(--radius);
+      border: 1px solid var(--line);
+      border-radius: 9px;
       background: var(--panel);
-      transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+      transition: border-color .16s ease, transform .16s ease;
     }
 
-    .mod-card:hover {
-      transform: translateY(-2px);
-      border-color: #354052;
-      box-shadow: 0 16px 34px rgba(0, 0, 0, .32);
-    }
+    .mod-card:hover { transform: translateY(-1px); border-color: #353c47; }
 
     .mod-thumb {
       position: relative;
-      height: 118px;
+      height: 96px;
       display: grid;
       place-items: center;
+      background-color: #101318;
+      background-image: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, .055) 1px, transparent 0);
+      background-size: 16px 16px;
+      border-bottom: 1px solid var(--line-soft);
       overflow: hidden;
     }
 
@@ -492,653 +560,1004 @@
       content: "";
       position: absolute;
       inset: 0;
-      background-image:
-        linear-gradient(rgba(255, 255, 255, .05) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255, 255, 255, .05) 1px, transparent 1px);
-      background-size: 26px 26px;
-      mask-image: radial-gradient(circle at 50% 50%, #000, transparent 78%);
-      opacity: .5;
+      background: radial-gradient(circle at 50% 125%, rgba(255, 138, 0, .13), transparent 62%);
+      pointer-events: none;
     }
 
-    .mod-icon { font-size: 40px; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .45)); }
+    .mod-thumb svg {
+      width: 40px;
+      height: 40px;
+      color: var(--accent);
+      opacity: .85;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
 
-    .thumb-1 { background: radial-gradient(circle at 30% 20%, #2c4a7a, #131a26 72%); }
-    .thumb-2 { background: radial-gradient(circle at 70% 20%, #6b3d1f, #22160f 72%); }
-    .thumb-3 { background: radial-gradient(circle at 30% 70%, #255c4a, #101d19 72%); }
-    .thumb-4 { background: radial-gradient(circle at 60% 30%, #5a2b5f, #1d1222 72%); }
-    .thumb-5 { background: radial-gradient(circle at 40% 20%, #5d5423, #1f1c10 72%); }
-    .thumb-6 { background: radial-gradient(circle at 65% 65%, #543040, #1e1218 72%); }
-
-    .mod-badge {
+    .thumb-tag {
       position: absolute;
       z-index: 2;
-      top: 10px;
-      left: 10px;
-      padding: 4px 8px;
-      border-radius: 999px;
-      font-size: 10px;
+      top: 8px;
+      left: 8px;
+      padding: 2px 6px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: rgba(10, 12, 15, .72);
+      color: var(--dim);
+      font-family: var(--mono);
+      font-size: 8.5px;
+      letter-spacing: .8px;
+      text-transform: uppercase;
+      backdrop-filter: blur(6px);
+    }
+
+    .mod-state {
+      position: absolute;
+      z-index: 2;
+      top: 8px;
+      right: 8px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 9px;
       font-weight: 600;
-      letter-spacing: .2px;
-      backdrop-filter: blur(8px);
     }
 
-    .mod-badge.on { color: var(--green); background: rgba(9, 20, 16, .72); border: 1px solid rgba(66, 211, 146, .3); }
-    .mod-badge.hot { color: var(--accent-2); background: rgba(28, 20, 8, .72); border: 1px solid rgba(255, 159, 28, .3); }
+    .mod-state.on { color: var(--success); background: rgba(9, 22, 16, .8); border: 1px solid rgba(103, 201, 138, .3); }
+    .mod-state.hot { color: var(--accent-2); background: rgba(28, 20, 8, .8); border: 1px solid rgba(255, 138, 0, .3); }
 
-    .mod-body { padding: 14px 14px 10px; }
+    .mod-body { padding: 10px 11px 8px; min-width: 0; }
+    .mod-body h3 { margin: 0 0 2px; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mod-body p { margin: 0; font-size: 10.5px; color: var(--dim); }
+    .mod-meta { display: flex; align-items: center; gap: 7px; margin-top: 7px; font-size: 10px; color: var(--muted); }
+    .mod-meta .star { color: var(--accent); }
 
-    .mod-body h3 {
-      margin: 0 0 4px;
-      font-size: 14.5px;
-      letter-spacing: -.2px;
-      white-space: nowrap;
+    .mod-foot { display: flex; gap: 5px; margin-top: auto; padding: 0 11px 11px; }
+    .mod-foot .btn:first-child { flex: 1; }
+
+    /* ---------------------------------------------------------------- addons */
+
+    .section-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+    .section-bar .filters { margin-bottom: 0; }
+    .section-actions { display: flex; gap: 6px; }
+
+    .table {
       overflow: hidden;
-      text-overflow: ellipsis;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: var(--panel);
     }
 
-    .mod-author { margin: 0; font-size: 12px; color: var(--dim); }
-
-    .mod-meta {
-      display: flex;
+    .table-head,
+    .addon-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 92px 70px 96px 38px;
       align-items: center;
       gap: 10px;
-      margin-top: 9px;
-      font-size: 11.5px;
+      padding: 0 13px;
+    }
+
+    .table-head {
+      height: 31px;
+      border-bottom: 1px solid var(--line);
+      background: #111419;
+      color: var(--dim);
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 1.1px;
+      text-transform: uppercase;
+    }
+
+    .addon-row {
+      min-height: 52px;
+      border-bottom: 1px solid var(--line-soft);
+      font-size: 11px;
       color: var(--muted);
     }
 
-    .mod-meta .star { color: var(--accent); }
-    .mod-meta .sep { width: 3px; height: 3px; border-radius: 50%; background: #3a4557; }
+    .addon-row:last-child { border-bottom: 0; }
+    .addon-row:hover { background: rgba(255, 255, 255, .015); }
 
-    .mod-footer { margin-top: auto; padding: 0 14px 14px; display: flex; gap: 8px; }
-    .mod-footer .btn { flex: 1; }
-
-    /* ---------------------------------------------------------- addons */
-
-    .addon-list { display: grid; gap: 8px; }
-
-    .addon-row {
-      display: grid;
-      grid-template-columns: 44px minmax(0, 1fr) auto auto;
-      align-items: center;
-      gap: 14px;
-      padding: 12px 14px;
-      border: 1px solid var(--line-soft);
-      border-radius: 12px;
-      background: var(--panel);
-      transition: border-color .15s ease;
-    }
-
-    .addon-row:hover { border-color: var(--line); }
+    .addon-name { display: flex; align-items: center; gap: 9px; min-width: 0; }
 
     .addon-icon {
-      width: 44px; height: 44px;
+      width: 30px; height: 30px;
       display: grid; place-items: center;
-      border-radius: 10px;
-      font-size: 20px;
+      border-radius: 6px;
+      background: var(--panel-2);
+      color: var(--accent);
+      flex: none;
     }
 
-    .addon-info { min-width: 0; }
-    .addon-info strong {
-      display: block;
-      font-size: 13.5px;
-      font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .addon-info span { display: block; font-size: 12px; color: var(--dim); margin-top: 3px; }
+    .addon-icon .icon { width: 15px; height: 15px; }
 
-    .status {
-      font-size: 11px;
-      padding: 4px 9px;
-      border-radius: 999px;
-      border: 1px solid var(--line);
-      color: var(--dim);
-      white-space: nowrap;
-    }
+    .addon-name div { min-width: 0; }
+    .addon-name strong { display: block; font-size: 11.5px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .addon-name span { display: block; margin-top: 2px; font-family: var(--mono); font-size: 9.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-    .status.on { color: var(--green); border-color: rgba(66, 211, 146, .3); background: rgba(66, 211, 146, .08); }
-
-    .switch { position: relative; display: inline-block; width: 42px; height: 23px; flex: none; }
+    .switch { position: relative; display: inline-block; width: 32px; height: 18px; flex: none; }
     .switch input { opacity: 0; width: 0; height: 0; }
 
     .switch span {
       position: absolute;
       inset: 0;
-      border-radius: 999px;
-      background: #232b38;
-      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: #2a2f38;
       cursor: pointer;
-      transition: background .18s ease, border-color .18s ease;
+      transition: background .16s ease;
     }
 
     .switch span::before {
       content: "";
       position: absolute;
-      width: 15px; height: 15px;
+      width: 12px; height: 12px;
       left: 3px; top: 3px;
       border-radius: 50%;
-      background: #8b96a8;
-      transition: transform .18s ease, background .18s ease;
+      background: #8b929c;
+      transition: transform .16s ease, background .16s ease;
     }
 
-    .switch input:checked + span { background: rgba(255, 159, 28, .22); border-color: rgba(255, 159, 28, .45); }
-    .switch input:checked + span::before { transform: translateX(19px); background: var(--accent); }
+    .switch input:checked + span { background: rgba(255, 138, 0, .35); }
+    .switch input:checked + span::before { transform: translateX(14px); background: var(--accent); }
 
-    .addons-note {
+    .table-note { display: flex; align-items: center; gap: 7px; margin-top: 10px; font-size: 10.5px; color: var(--dim); }
+    .table-note code { font-family: var(--mono); color: var(--accent-2); }
+
+    /* ---------------------------------------------------------------- settings */
+
+    .settings-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 12px; align-items: start; }
+
+    .setting-block { padding: 12px 0; border-bottom: 1px solid var(--line-soft); }
+    .setting-block:first-of-type { padding-top: 2px; }
+    .setting-block:last-of-type { border-bottom: 0; }
+    .setting-label { font-size: 12px; font-weight: 600; }
+    .setting-desc { margin: 3px 0 8px; font-size: 10.5px; color: var(--dim); }
+
+    .input-row { display: flex; gap: 6px; }
+    .input-row .input { flex: 1; min-width: 0; }
+    .input-row .btn { flex: none; }
+
+    .install-state {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin-top: 12px;
+      padding: 9px 10px;
+      border: 1px solid var(--line-soft);
+      border-radius: 7px;
+      background: #101318;
+    }
+
+    .install-state div { min-width: 0; flex: 1; }
+    .install-state strong { display: block; font-size: 11.5px; font-weight: 600; }
+    .install-state .path { font-size: 9.5px; margin-top: 2px; }
+
+    .demo-panel {
       display: flex;
       align-items: center;
       gap: 10px;
+      flex-wrap: wrap;
       margin-top: 14px;
-      font-size: 12.5px;
-      color: var(--muted);
+      padding: 9px 10px;
+      border: 1px dashed #2c313a;
+      border-radius: 7px;
+      font-size: 10px;
+      color: var(--dim);
     }
 
-    .addons-note code {
-      font-family: "Cascadia Code", Consolas, monospace;
-      font-size: 11.5px;
-      color: var(--accent-2);
-      background: rgba(255, 159, 28, .08);
-      border: 1px solid rgba(255, 159, 28, .18);
-      border-radius: 6px;
-      padding: 2px 6px;
-    }
+    .demo-panel .link-btn { color: var(--muted); font-size: 10.5px; }
 
-    /* ---------------------------------------------------------- settings */
+    /* ---------------------------------------------------------------- about */
 
-    .settings-grid { display: grid; grid-template-columns: 1.2fr .8fr; gap: 16px; align-items: start; }
+    .about-card { max-width: 760px; }
 
-    .field { display: grid; gap: 7px; margin-bottom: 14px; }
-    .field:last-child { margin-bottom: 0; }
-    .field label { font-size: 12px; color: var(--muted); }
-
-    .input-row { display: flex; gap: 8px; }
-
-    .input {
-      flex: 1;
-      min-width: 0;
-      height: 40px;
-      padding: 0 12px;
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      background: var(--bg-soft);
-      color: var(--text);
-      outline: none;
-      font-size: 13px;
-    }
-
-    .input:focus { border-color: rgba(255, 159, 28, .5); box-shadow: 0 0 0 3px rgba(255, 159, 28, .1); }
-
-    .setting-row {
+    .about-brand {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      padding: 12px 0;
+      gap: 14px;
+      padding-bottom: 16px;
       border-bottom: 1px solid var(--line-soft);
     }
 
-    .setting-row:last-child { border-bottom: 0; padding-bottom: 0; }
-    .setting-row strong { display: block; font-size: 13px; font-weight: 600; }
-    .setting-row span { display: block; font-size: 11.5px; color: var(--dim); margin-top: 3px; }
+    .about-brand .logo { width: 42px; height: 42px; font-size: 20px; }
+    .about-brand h2 { margin: 0; font-size: 18px; letter-spacing: -.2px; }
+    .about-brand p { margin: 3px 0 0; font-size: 11px; color: var(--muted); }
 
-    /* ---------------------------------------------------------- responsive */
-
-    @media (max-width: 980px) {
-      .app { grid-template-columns: 1fr; }
-      .sidebar {
-        position: static;
-        height: auto;
-        flex-direction: row;
-        align-items: center;
-        gap: 14px;
-        padding: 12px 16px;
-        border-right: 0;
-        border-bottom: 1px solid var(--line-soft);
-        overflow-x: auto;
-      }
-      .nav { display: flex; gap: 4px; }
-      .nav-item { width: auto; white-space: nowrap; padding: 10px 12px; }
-      .kbd, .sidebar-footer { display: none; }
-      .main { padding: 0 18px 30px; }
-      .play-lower, .settings-grid { grid-template-columns: 1fr; }
-      .stat-grid { grid-template-columns: 1fr; }
-      .hero { padding: 24px; min-height: 260px; }
+    .about-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px 20px;
+      padding: 16px 0;
     }
 
-    @media (max-width: 560px) {
-      .addon-row { grid-template-columns: 44px minmax(0, 1fr) auto; }
-      .addon-row .status { display: none; }
-      .section-head { flex-direction: column; align-items: flex-start; }
-      .topbar h1 { font-size: 22px; }
+    .about-value { margin: 0; font-size: 11.5px; color: var(--muted); }
+    .about-value a { color: var(--accent-2); text-decoration: none; }
+    .about-value a:hover { text-decoration: underline; }
+
+    .dev-list { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .dev-list span {
+      padding: 3px 7px;
+      border: 1px solid var(--line);
+      background: #101318;
+      color: var(--accent-2);
+      font-family: var(--mono);
+      font-size: 11px;
     }
+
+    .about-note {
+      margin: 0;
+      padding-top: 14px;
+      border-top: 1px solid var(--line-soft);
+      color: var(--dim);
+      font-size: 10.5px;
+      line-height: 1.6;
+    }
+
+    /* ---------------------------------------------------------------- notice */
+
+    .notice {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding: 9px 11px;
+      border: 1px solid rgba(227, 86, 79, .32);
+      border-radius: 8px;
+      background: rgba(227, 86, 79, .07);
+      font-size: 11.5px;
+    }
+
+    .notice > .icon { width: 17px; height: 17px; color: var(--danger); flex: none; }
+    .notice div { flex: 1; min-width: 0; }
+    .notice strong { display: block; font-size: 11.5px; }
+    .notice span { display: block; margin-top: 1px; font-size: 10.5px; color: var(--muted); }
+
+    /* ---------------------------------------------------------------- overlays */
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: rgba(5, 6, 8, .72);
+      backdrop-filter: blur(2px);
+    }
+
+    .dialog {
+      width: min(560px, 100%);
+      overflow: hidden;
+      border: 1px solid #2c313a;
+      border-radius: 11px;
+      background: #14171c;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, .6);
+    }
+
+    .dialog-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 18px 20px 14px;
+      border-bottom: 1px solid var(--line-soft);
+    }
+
+    .dialog-head h2 { margin: 0; font-size: 16px; font-weight: 650; letter-spacing: -.2px; }
+    .dialog-head p { margin: 4px 0 0; font-size: 11.5px; color: var(--muted); }
+
+    .dialog-body { padding: 18px 20px; }
+
+    .field-label { display: block; margin-bottom: 6px; font-size: 11px; color: var(--muted); }
+
+    .help { margin: 6px 0 0; font-size: 10.5px; color: var(--dim); }
+    .help code, .error-box code { font-family: var(--mono); color: var(--accent-2); }
+
+    .error-box {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin-top: 12px;
+      padding: 9px 10px;
+      border: 1px solid rgba(227, 86, 79, .35);
+      border-radius: 6px;
+      background: rgba(227, 86, 79, .07);
+      color: #f0b0ac;
+      font-size: 11px;
+    }
+
+    .error-box .icon { width: 14px; height: 14px; color: var(--danger); flex: none; margin-top: 1px; }
+
+    .dialog-foot {
+      display: flex;
+      justify-content: flex-end;
+      gap: 7px;
+      padding: 13px 20px;
+      border-top: 1px solid var(--line-soft);
+      background: #101318;
+    }
+
+    .search-card {
+      width: min(320px, 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      padding: 24px;
+      border: 1px solid #2c313a;
+      border-radius: 10px;
+      background: #14171c;
+      text-align: center;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, .6);
+    }
+
+    .search-card strong { font-size: 13px; }
+    .search-card span { font-size: 10.5px; color: var(--muted); }
+
+    .spinner {
+      width: 22px; height: 22px;
+      margin-bottom: 4px;
+      border: 2px solid #2c313a;
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ---------------------------------------------------------------- responsive */
+
+    @media (max-width: 900px) {
+      .body { grid-template-columns: 64px minmax(0, 1fr); }
+      .sidebar { padding: 10px 8px; }
+      .nav-item { justify-content: center; padding: 0; }
+      .nav-item span, .nav-count, .nav-section, .game-chip-text { display: none; }
+      .game-chip { justify-content: center; padding: 9px 0; }
+      .main { grid-template-rows: 60px minmax(0, 1fr); }
+      .page-head { padding: 0 16px; }
+      .content { padding: 0 16px 20px; }
+      .grid-2, .settings-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 620px) {
+      .game-card { grid-template-columns: 1fr; }
+      .game-cover { min-height: 100px; border-right: 0; border-bottom: 1px solid var(--line); }
+      .table-head, .addon-row { grid-template-columns: minmax(0, 1fr) 80px 38px; }
+      .table-head span:nth-child(2), .table-head span:nth-child(3),
+      .addon-row > span:nth-child(2), .addon-row > span:nth-child(3) { display: none; }
+      .titlebar .tb-version { display: none; }
+    }
+
+    /* GMod-style: square corners everywhere */
+    * { border-radius: 0 !important; }
+    .dot, .spinner { border-radius: 50% !important; }
+    .switch span { border-radius: 2px !important; }
+    .switch span::before { border-radius: 1px !important; }
   </style>
 </head>
 <body>
-  <div class="app">
-    <!-- ------------------------------------------------ sidebar -->
-    <aside class="sidebar">
-      <div class="brand">
-        <div class="brand-mark">P</div>
-        <div class="brand-text">
-          <strong>PGL</strong>
-          <span>Launcher</span>
-        </div>
+  <!-- icons -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></symbol>
+    <symbol id="i-workshop" viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 16 9 5 9-5"/></symbol>
+    <symbol id="i-addons" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3V7Z"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 3h7v7M21 3l-9 9"/><path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 2.5 20h19L12 4Z"/><path d="M12 10v4M12 17h.01"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+
+    <symbol id="t-map" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6Z"/><path d="M9 4v14M15 6v14"/></symbol>
+    <symbol id="t-hud" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7 20h4M13 20h4M7 16v4M17 16v4"/></symbol>
+    <symbol id="t-phys" viewBox="0 0 24 24"><rect x="9" y="10" width="10" height="10" rx="1.5"/><path d="M4 5l6 4M4 5v5M4 5h5"/></symbol>
+    <symbol id="t-chair" viewBox="0 0 24 24"><path d="M7 3v11h10V3M7 11h10M8 14v7M16 14v7M6 21h4M14 21h4"/></symbol>
+    <symbol id="t-sound" viewBox="0 0 24 24"><path d="M2 12h3l2-5 3 10 3-14 3 18 2-9h4"/></symbol>
+    <symbol id="t-tools" viewBox="0 0 24 24"><path d="M15 3a5 5 0 0 0-5 5c0 .8.2 1.5.5 2.2L3 17.7A2.5 2.5 0 0 0 6.5 21l6.5-6.5c.7.3 1.4.5 2.2.5a5 5 0 0 0 5-5l-3 3-3-3 3-3a5 5 0 0 0-2-1Z"/></symbol>
+  </svg>
+
+  <div class="window">
+    <!-- ------------------------------------------------------------ titlebar -->
+    <header class="titlebar">
+      <div class="tb-brand">
+        <div class="logo">P</div>
+        <span class="tb-title">PGL Launcher</span>
+        <span class="tb-version">0.1.0</span>
       </div>
+      <div class="tb-spacer"></div>
+      <button class="win-btn" aria-label="Minimize">–</button>
+      <button class="win-btn" aria-label="Maximize">□</button>
+      <button class="win-btn close" aria-label="Close">×</button>
+    </header>
 
-      <nav class="nav" aria-label="Основная навигация">
-        <button class="nav-item active" data-screen="play">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg>
-          <span class="nav-label">Играть</span>
-          <span class="kbd">1</span>
-        </button>
-        <button class="nav-item" data-screen="workshop">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/><circle cx="18" cy="17" r="2.5"/></svg>
-          <span class="nav-label">Мастерская</span>
-          <span class="kbd">2</span>
-        </button>
-        <button class="nav-item" data-screen="addons">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><rect x="7" y="7" width="10" height="10" rx="2.5"/></svg>
-          <span class="nav-label">Аддоны</span>
-          <span class="kbd">3</span>
-        </button>
-        <button class="nav-item" data-screen="settings">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.15.6.65 1.05 1.28 1.1H21a2 2 0 1 1 0 4h-.09A1.7 1.7 0 0 0 19.4 15Z"/></svg>
-          <span class="nav-label">Настройки</span>
-          <span class="kbd">4</span>
-        </button>
-      </nav>
+    <div class="body">
+      <!-- ---------------------------------------------------------- sidebar -->
+      <aside class="sidebar">
+        <div class="nav-section">Library</div>
+        <nav aria-label="Main navigation">
+          <button class="nav-item active" data-screen="play">
+            <svg class="icon"><use href="#i-play"/></svg><span>Play</span>
+          </button>
+          <button class="nav-item" data-screen="workshop">
+            <svg class="icon"><use href="#i-workshop"/></svg><span>Workshop</span><span class="nav-count">24</span>
+          </button>
+          <button class="nav-item" data-screen="addons">
+            <svg class="icon"><use href="#i-addons"/></svg><span>Addons</span><span class="nav-count">5</span>
+          </button>
+          <button class="nav-item" data-screen="settings">
+            <svg class="icon"><use href="#i-settings"/></svg><span>Settings</span>
+          </button>
+          <button class="nav-item" data-screen="about">
+            <svg class="icon"><use href="#i-info"/></svg><span>About</span>
+          </button>
+        </nav>
 
-      <div class="sidebar-footer">
-        <div class="game-status">
-          <span class="dot online"></span>
-          <div>
-            <strong>Garry's Mod</strong>
-            <span>Найден · Steam</span>
+        <div class="game-chip" id="game-chip">
+          <span class="dot ok" id="game-dot"></span>
+          <div class="game-chip-text">
+            <strong id="game-chip-title">Garry's Mod</strong>
+            <span id="game-chip-path">Steam · detected</span>
           </div>
         </div>
-      </div>
-    </aside>
+      </aside>
 
-    <!-- ------------------------------------------------ main -->
-    <main class="main">
-      <header class="topbar">
+      <!-- ---------------------------------------------------------- main -->
+      <main class="main">
+        <header class="page-head">
+          <div>
+            <h1 id="page-title">Garry's Mod</h1>
+            <p id="page-sub">Install, launch and quick access</p>
+          </div>
+        </header>
+
+        <div class="content">
+          <div class="notice" id="no-game-banner" hidden>
+            <svg class="icon"><use href="#i-alert"/></svg>
+            <div>
+              <strong>Game not found</strong>
+              <span>Select your Garry's Mod folder to enable launching and addon management.</span>
+            </div>
+            <button class="btn small" onclick="openInstallDialog(false, true)">Select folder</button>
+          </div>
+
+          <!-- ------------------------------------------------------ play -->
+          <section class="screen active" id="screen-play">
+            <div class="game-card">
+              <div class="game-cover">
+                <span class="cover-glyph">P</span>
+                <span class="cover-label">GARRY'S MOD · SANDBOX</span>
+              </div>
+              <div class="game-info">
+                <div class="game-title-row">
+                  <h2>Garry's Mod</h2>
+                  <span class="tag ok" id="game-tag"><svg class="icon"><use href="#i-check"/></svg> Installed</span>
+                </div>
+                <div class="path js-game-path" title="E:\SteamLibrary\steamapps\common\GarrysMod\garrysmod">E:\SteamLibrary\steamapps\common\GarrysMod\garrysmod</div>
+                <div class="game-meta">
+                  <span>Steam · AppID 4000</span><span class="meta-sep"></span>
+                  <span>Updated today</span><span class="meta-sep"></span>
+                  <span>64-bit</span>
+                </div>
+                <div class="game-actions">
+                  <button class="btn primary js-launch">
+                    <svg class="icon fill"><use href="#i-play"/></svg> Play
+                  </button>
+                  <button class="btn">
+                    <svg class="icon"><use href="#i-folder"/></svg> Game folder
+                  </button>
+                  <button class="btn icon-only" title="Check installation" onclick="showSearching()">
+                    <svg class="icon"><use href="#i-refresh"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="panel">
+                <div class="panel-head">
+                  <h3>Quick launch</h3>
+                  <span class="hint">Saved automatically</span>
+                </div>
+                <label class="mini-label" for="launch-opts">Launch options</label>
+                <input class="input mono" id="launch-opts" value="-dxlevel 95 -console">
+                <div class="checks">
+                  <label class="check"><input type="checkbox" checked><span>Start Steam if it is not running</span></label>
+                  <label class="check"><input type="checkbox" checked><span>Minimize launcher when the game starts</span></label>
+                </div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-head">
+                  <h3>Content</h3>
+                  <button class="link-btn">Open folder</button>
+                </div>
+                <div class="kv"><span>Workshop addons</span><strong>24</strong></div>
+                <div class="kv"><span>Local addons</span><strong>5</strong></div>
+                <div class="kv"><span>Disk usage</span><strong>1.2 GB</strong></div>
+                <div class="meter"><span style="width: 38%"></span></div>
+                <div class="hint" style="margin-top: 8px">Steam Workshop cache and addons folder</div>
+              </div>
+            </div>
+
+            <div class="panel" style="margin-top: 12px">
+              <div class="panel-head">
+                <h3>Recent activity</h3>
+                <span class="hint">Today</span>
+              </div>
+              <ul class="activity">
+                <li>
+                  <span class="act-icon"><svg class="icon"><use href="#i-workshop"/></svg></span>
+                  <div><strong>Infinite Map Pack</strong><span>Updated · 340 MB</span></div>
+                  <time>2 h</time>
+                </li>
+                <li>
+                  <span class="act-icon"><svg class="icon"><use href="#i-addons"/></svg></span>
+                  <div><strong>Better HUD</strong><span>Enabled · 12 MB</span></div>
+                  <time>yesterday</time>
+                </li>
+                <li>
+                  <span class="act-icon"><svg class="icon"><use href="#i-folder"/></svg></span>
+                  <div><strong>Furniture & Decor</strong><span>Moved to addons_disabled</span></div>
+                  <time>3 d</time>
+                </li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- ------------------------------------------------------ workshop -->
+          <section class="screen" id="screen-workshop">
+            <div class="toolbar">
+              <div class="search">
+                <svg class="icon"><use href="#i-search"/></svg>
+                <input class="input" type="search" placeholder="Search the Workshop…" aria-label="Search the Workshop">
+              </div>
+              <select class="input" aria-label="Addon type">
+                <option>All addons</option>
+                <option>Installed</option>
+                <option>Not installed</option>
+              </select>
+              <button class="btn">
+                <svg class="icon"><use href="#i-external"/></svg> Open Steam
+              </button>
+            </div>
+
+            <div class="filters">
+              <button class="filter active">All</button>
+              <button class="filter">Popular</button>
+              <button class="filter">New</button>
+              <button class="filter">Installed</button>
+            </div>
+
+            <div class="mod-grid">
+              <article class="mod-card">
+                <div class="mod-thumb">
+                  <span class="thumb-tag">Map</span>
+                  <span class="mod-state on">Installed</span>
+                  <svg><use href="#t-map"/></svg>
+                </div>
+                <div class="mod-body">
+                  <h3>Infinite Map Pack</h3>
+                  <p>SpaceMuffin</p>
+                  <div class="mod-meta"><span class="star">★ 4.9</span><span class="meta-sep"></span><span>340 MB</span></div>
+                </div>
+                <div class="mod-foot">
+                  <button class="btn small installed">Installed</button>
+                  <button class="btn small icon-only" aria-label="More">⋯</button>
+                </div>
+              </article>
+
+              <article class="mod-card">
+                <div class="mod-thumb">
+                  <span class="thumb-tag">HUD</span>
+                  <span class="mod-state hot">Trending</span>
+                  <svg><use href="#t-hud"/></svg>
+                </div>
+                <div class="mod-body">
+                  <h3>Better HUD</h3>
+                  <p>PixelPanda</p>
+                  <div class="mod-meta"><span class="star">★ 4.8</span><span class="meta-sep"></span><span>12 MB</span></div>
+                </div>
+                <div class="mod-foot">
+                  <button class="btn small ghost js-subscribe">Subscribe</button>
+                  <button class="btn small icon-only" aria-label="More">⋯</button>
+                </div>
+              </article>
+
+              <article class="mod-card">
+                <div class="mod-thumb">
+                  <span class="thumb-tag">Physics</span>
+                  <svg><use href="#t-phys"/></svg>
+                </div>
+                <div class="mod-body">
+                  <h3>Realistic Physics</h3>
+                  <p>Dr. Khakin</p>
+                  <div class="mod-meta"><span class="star">★ 4.7</span><span class="meta-sep"></span><span>8 MB</span></div>
+                </div>
+                <div class="mod-foot">
+                  <button class="btn small installed">Installed</button>
+                  <button class="btn small icon-only" aria-label="More">⋯</button>
+                </div>
+              </article>
+
+              <article class="mod-card">
+                <div class="mod-thumb">
+                  <span class="thumb-tag">Models</span>
+                  <span class="mod-state hot">New</span>
+                  <svg><use href="#t-chair"/></svg>
+                </div>
+                <div class="mod-body">
+                  <h3>Furniture & Decor</h3>
+                  <p>LenaBuilds</p>
+                  <div class="mod-meta"><span class="star">★ 4.5</span><span class="meta-sep"></span><span>156 MB</span></div>
+                </div>
+                <div class="mod-foot">
+                  <button class="btn small ghost js-subscribe">Subscribe</button>
+                  <button class="btn small icon-only" aria-label="More">⋯</button>
+                </div>
+              </article>
+
+              <article class="mod-card">
+                <div class="mod-thumb">
+                  <span class="thumb-tag">Audio</span>
+                  <svg><use href="#t-sound"/></svg>
+                </div>
+                <div class="mod-body">
+                  <h3>Weapon Sounds</h3>
+                  <p>AudioSmith</p>
+                  <div class="mod-meta"><span class="star">★ 4.4</span><span class="meta-sep"></span><span>45 MB</span></div>
+                </div>
+                <div class="mod-foot">
+                  <button class="btn small ghost js-subscribe">Subscribe</button>
+                  <button class="btn small icon-only" aria-label="More">⋯</button>
+                </div>
+              </article>
+
+              <article class="mod-card">
+                <div class="mod-thumb">
+                  <span class="thumb-tag">Tools</span>
+                  <svg><use href="#t-tools"/></svg>
+                </div>
+                <div class="mod-body">
+                  <h3>Builder Tools</h3>
+                  <p>Construct</p>
+                  <div class="mod-meta"><span class="star">★ 4.6</span><span class="meta-sep"></span><span>6 MB</span></div>
+                </div>
+                <div class="mod-foot">
+                  <button class="btn small ghost js-subscribe">Subscribe</button>
+                  <button class="btn small icon-only" aria-label="More">⋯</button>
+                </div>
+              </article>
+            </div>
+          </section>
+
+          <!-- ------------------------------------------------------ addons -->
+          <section class="screen" id="screen-addons">
+            <div class="section-bar">
+              <div class="filters">
+                <button class="filter active">All</button>
+                <button class="filter">Enabled</button>
+                <button class="filter">Disabled</button>
+              </div>
+              <div class="section-actions">
+                <button class="btn"><svg class="icon"><use href="#i-folder"/></svg> addons</button>
+                <button class="btn icon-only" title="Refresh list"><svg class="icon"><use href="#i-refresh"/></svg></button>
+              </div>
+            </div>
+
+            <div class="table">
+              <div class="table-head">
+                <span>Addon</span><span>Type</span><span>Size</span><span>Status</span><span></span>
+              </div>
+
+              <div class="addon-row">
+                <div class="addon-name">
+                  <span class="addon-icon"><svg class="icon"><use href="#t-map"/></svg></span>
+                  <div><strong>Infinite Map Pack</strong><span class="addon-path" data-name="infinite_map_pack.gma">addons/infinite_map_pack.gma</span></div>
+                </div>
+                <span>GMA</span><span>340 MB</span><span class="tag ok">Enabled</span>
+                <label class="switch"><input type="checkbox" checked><span></span></label>
+              </div>
+
+              <div class="addon-row">
+                <div class="addon-name">
+                  <span class="addon-icon"><svg class="icon"><use href="#t-hud"/></svg></span>
+                  <div><strong>Better HUD</strong><span class="addon-path" data-name="better_hud.gma">addons/better_hud.gma</span></div>
+                </div>
+                <span>GMA</span><span>12 MB</span><span class="tag ok">Enabled</span>
+                <label class="switch"><input type="checkbox" checked><span></span></label>
+              </div>
+
+              <div class="addon-row">
+                <div class="addon-name">
+                  <span class="addon-icon"><svg class="icon"><use href="#t-chair"/></svg></span>
+                  <div><strong>Furniture & Decor</strong><span class="addon-path" data-name="furniture">addons_disabled/furniture</span></div>
+                </div>
+                <span>Folder</span><span>156 MB</span><span class="tag muted">Disabled</span>
+                <label class="switch"><input type="checkbox"><span></span></label>
+              </div>
+
+              <div class="addon-row">
+                <div class="addon-name">
+                  <span class="addon-icon"><svg class="icon"><use href="#t-sound"/></svg></span>
+                  <div><strong>Weapon Sounds</strong><span class="addon-path" data-name="weapon_sounds.gma">addons_disabled/weapon_sounds.gma</span></div>
+                </div>
+                <span>GMA</span><span>45 MB</span><span class="tag muted">Disabled</span>
+                <label class="switch"><input type="checkbox"><span></span></label>
+              </div>
+
+              <div class="addon-row">
+                <div class="addon-name">
+                  <span class="addon-icon"><svg class="icon"><use href="#t-tools"/></svg></span>
+                  <div><strong>Builder Tools</strong><span class="addon-path" data-name="builder_tools.gma">addons/builder_tools.gma</span></div>
+                </div>
+                <span>GMA</span><span>6 MB</span><span class="tag ok">Enabled</span>
+                <label class="switch"><input type="checkbox" checked><span></span></label>
+              </div>
+            </div>
+
+            <div class="table-note">
+              <svg class="icon" style="width:13px;height:13px"><use href="#i-info"/></svg>
+              Disabled addons are moved to <code>garrysmod/addons_disabled</code> and are not loaded by the game.
+            </div>
+          </section>
+
+          <!-- ------------------------------------------------------ settings -->
+          <section class="screen" id="screen-settings">
+            <div class="settings-grid">
+              <div class="panel">
+                <div class="panel-head"><h3>Installation</h3></div>
+
+                <div class="setting-block">
+                  <div class="setting-label">Garry's Mod folder</div>
+                  <div class="setting-desc">Game root that contains the garrysmod folder.</div>
+                  <div class="input-row">
+                    <input class="input mono js-game-path" value="E:\SteamLibrary\steamapps\common\GarrysMod\garrysmod" readonly>
+                    <button class="btn" onclick="openInstallDialog(false, false)">Change…</button>
+                  </div>
+                </div>
+
+                <div class="setting-block">
+                  <div class="setting-label">Steam</div>
+                  <div class="setting-desc">Steam client used to launch the game.</div>
+                  <div class="input-row">
+                    <input class="input mono" value="C:\Program Files (x86)\Steam" readonly>
+                    <button class="btn">Browse…</button>
+                  </div>
+                </div>
+
+                <div class="install-state">
+                  <span class="dot ok" id="install-dot"></span>
+                  <div>
+                    <strong id="install-title">Installation found</strong>
+                    <div class="path js-game-path">E:\SteamLibrary\steamapps\common\GarrysMod\garrysmod</div>
+                  </div>
+                  <button class="link-btn" onclick="showSearching()">Check again</button>
+                </div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-head"><h3>Launch</h3></div>
+
+                <label class="mini-label" for="launch-opts-2">Launch options</label>
+                <input class="input mono" id="launch-opts-2" value="-dxlevel 95 -console">
+
+                <label class="check"><input type="checkbox" checked><span>Start Steam if it is not running</span></label>
+                <label class="check"><input type="checkbox" checked><span>Minimize launcher when the game starts</span></label>
+                <label class="check"><input type="checkbox"><span>Check for addon updates on launch</span></label>
+
+                <div class="demo-panel">
+                  <span>State demo:</span>
+                  <button class="link-btn" onclick="showSearching(true)">Search</button>
+                  <button class="link-btn" onclick="openInstallDialog(false, true)">Not found</button>
+                  <button class="link-btn" onclick="openInstallDialog(true, true)">Invalid folder</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ------------------------------------------------------ about -->
+          <section class="screen" id="screen-about">
+            <div class="panel about-card">
+              <div class="about-brand">
+                <div class="logo">P</div>
+                <div>
+                  <h2>PGL Launcher</h2>
+                  <p>Version 0.1.0 · Garry's Mod launcher and addon manager</p>
+                </div>
+              </div>
+
+              <div class="about-grid">
+                <div>
+                  <div class="mini-label">Developers</div>
+                  <div class="dev-list"><span>@insarchik</span><span>@ZUSERTOK</span></div>
+                </div>
+                <div>
+                  <div class="mini-label">Platforms</div>
+                  <p class="about-value">Windows · Linux</p>
+                </div>
+                <div>
+                  <div class="mini-label">Stack</div>
+                  <p class="about-value">C++17 · CMake</p>
+                </div>
+                <div>
+                  <div class="mini-label">Repository</div>
+                  <p class="about-value"><a href="https://github.com/sarsembekowa245-star/pgl">github.com/sarsembekowa245-star/pgl</a></p>
+                </div>
+              </div>
+
+              <p class="about-note">Unofficial launcher. Garry's Mod and Steam Workshop downloads require a legitimate copy of the game and the Steam client.</p>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- ------------------------------------------------------------ install dialog -->
+  <div class="overlay" id="install-overlay" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="install-title">
+      <div class="dialog-head">
         <div>
-          <span class="eyebrow">PGL · Библиотека</span>
-          <h1 id="screen-title">Играть</h1>
+          <h2 id="install-title">Select Garry's Mod folder</h2>
+          <p>We couldn't find the game automatically.</p>
         </div>
-        <div class="topbar-actions">
-          <button class="icon-btn" aria-label="Уведомления">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg>
-          </button>
-          <div class="avatar" title="Профиль">S</div>
+        <button class="btn icon-only ghost" onclick="closeInstallDialog()" aria-label="Close">
+          <svg class="icon"><use href="#i-close"/></svg>
+        </button>
+      </div>
+
+      <div class="dialog-body">
+        <label class="field-label" for="game-folder">Game folder</label>
+        <div class="input-row">
+          <input class="input mono" id="game-folder" placeholder="E:\SteamLibrary\steamapps\common\GarrysMod">
+          <button class="btn" onclick="pickFolder()">Browse…</button>
         </div>
-      </header>
+        <p class="help">Choose the folder that contains <code>garrysmod</code>.</p>
 
-      <!-- ------------------------------------------------ play -->
-      <section class="screen active" id="screen-play">
-        <div class="hero">
-          <div class="hero-art">GMOD</div>
-          <div class="hero-content">
-            <span class="badge">Garry's Mod · Sandbox</span>
-            <h2>Всё готово.<br>Осталось нажать «Играть».</h2>
-            <p>Запуск через Steam, быстрый доступ к Мастерской и управление аддонами — в одном окне.</p>
-            <div class="hero-actions">
-              <button class="btn primary play">
-                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg>
-                Играть
-              </button>
-              <button class="btn ghost">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h6l2 2h10v10H3V7Z"/></svg>
-                Папка игры
-              </button>
-            </div>
-          </div>
+        <div class="error-box" id="install-error" hidden>
+          <svg class="icon"><use href="#i-alert"/></svg>
+          <span>This folder doesn't contain <code>garrysmod</code>. Choose another folder.</span>
         </div>
+      </div>
 
-        <div class="stat-grid">
-          <div class="stat">
-            <div class="stat-label">Аддонов установлено</div>
-            <div class="stat-value">24 <small>из Мастерской</small></div>
-            <div class="stat-note up">+3 за последнюю неделю</div>
-          </div>
-          <div class="stat">
-            <div class="stat-label">Контент на диске</div>
-            <div class="stat-value">1,2 <small>ГБ</small></div>
-            <div class="stat-note">Кэш Steam Workshop</div>
-          </div>
-          <div class="stat">
-            <div class="stat-label">Последний запуск</div>
-            <div class="stat-value">Сегодня</div>
-            <div class="stat-note">14:32 · 2 часа игры</div>
-          </div>
-        </div>
+      <div class="dialog-foot">
+        <button class="btn ghost" onclick="closeInstallDialog()">Cancel</button>
+        <button class="btn primary" onclick="submitFolder()">Continue</button>
+      </div>
+    </div>
+  </div>
 
-        <div class="play-lower">
-          <div class="panel">
-            <h3>Недавно обновлённые</h3>
-            <div class="recent">
-              <div class="recent-row">
-                <div class="recent-icon" style="background: rgba(66,120,255,.14);">🗺️</div>
-                <div class="recent-info">
-                  <strong>Infinite Map Pack</strong>
-                  <span>340 МБ · обновлён сегодня</span>
-                </div>
-                <span class="recent-time">2 ч назад</span>
-              </div>
-              <div class="recent-row">
-                <div class="recent-icon" style="background: rgba(255,159,28,.14);">🔧</div>
-                <div class="recent-info">
-                  <strong>Улучшенный HUD</strong>
-                  <span>12 МБ · обновлён вчера</span>
-                </div>
-                <span class="recent-time">Вчера</span>
-              </div>
-              <div class="recent-row">
-                <div class="recent-icon" style="background: rgba(66,211,146,.14);">🎨</div>
-                <div class="recent-info">
-                  <strong>Мебель и декор</strong>
-                  <span>156 МБ · обновлён 3 дня назад</span>
-                </div>
-                <span class="recent-time">3 дн</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="panel">
-            <h3>Совет</h3>
-            <div class="tip">
-              <span class="tip-icon">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.5.4.6 1 .6 1.6V16h6v-.6c0-.6.1-1.2.6-1.6A6 6 0 0 0 12 3Z"/></svg>
-              </span>
-              <div>
-                <strong>Отключай аддоны, а не удаляй</strong>
-                Выключенные аддоны переезжают в <code style="font-family:Consolas,monospace;font-size:11px;color:#ffcc66;">addons_disabled</code> и не грузятся в игру.
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ------------------------------------------------ workshop -->
-      <section class="screen" id="screen-workshop">
-        <div class="section-head">
-          <div>
-            <h2>Каталог аддонов</h2>
-            <p>Подписки скачивает Steam. Здесь можно искать, смотреть и открывать страницы аддонов.</p>
-          </div>
-          <button class="btn ghost">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h7v7M21 3l-9 9"/><path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/></svg>
-            Открыть в Steam
-          </button>
-        </div>
-
-        <div class="toolbar">
-          <label class="search">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input type="search" placeholder="Поиск по Мастерской..." aria-label="Поиск по Мастерской">
-          </label>
-          <div class="chips">
-            <button class="chip active">Все</button>
-            <button class="chip">Популярные</button>
-            <button class="chip">Новые</button>
-            <button class="chip">Установленные</button>
-          </div>
-        </div>
-
-        <div class="card-grid">
-          <article class="mod-card">
-            <div class="mod-thumb thumb-1">
-              <span class="mod-badge on">Установлено</span>
-              <span class="mod-icon">🗺️</span>
-            </div>
-            <div class="mod-body">
-              <h3>Infinite Map Pack</h3>
-              <p class="mod-author">by SpaceMuffin</p>
-              <div class="mod-meta"><span class="star">★ 4.9</span><span class="sep"></span><span>340 МБ</span></div>
-            </div>
-            <div class="mod-footer">
-              <button class="btn small installed">Установлено</button>
-              <button class="icon-btn" aria-label="Ещё">⋯</button>
-            </div>
-          </article>
-
-          <article class="mod-card">
-            <div class="mod-thumb thumb-2">
-              <span class="mod-badge hot">В тренде</span>
-              <span class="mod-icon">🔧</span>
-            </div>
-            <div class="mod-body">
-              <h3>Улучшенный HUD</h3>
-              <p class="mod-author">by PixelPanda</p>
-              <div class="mod-meta"><span class="star">★ 4.8</span><span class="sep"></span><span>12 МБ</span></div>
-            </div>
-            <div class="mod-footer">
-              <button class="btn ghost small js-subscribe">Подписаться</button>
-              <button class="icon-btn" aria-label="Ещё">⋯</button>
-            </div>
-          </article>
-
-          <article class="mod-card">
-            <div class="mod-thumb thumb-3">
-              <span class="mod-icon">🚗</span>
-            </div>
-            <div class="mod-body">
-              <h3>Реалистичная физика</h3>
-              <p class="mod-author">by Dr. Khakin</p>
-              <div class="mod-meta"><span class="star">★ 4.7</span><span class="sep"></span><span>8 МБ</span></div>
-            </div>
-            <div class="mod-footer">
-              <button class="btn small installed">Установлено</button>
-              <button class="icon-btn" aria-label="Ещё">⋯</button>
-            </div>
-          </article>
-
-          <article class="mod-card">
-            <div class="mod-thumb thumb-4">
-              <span class="mod-badge hot">Новое</span>
-              <span class="mod-icon">🎨</span>
-            </div>
-            <div class="mod-body">
-              <h3>Мебель и декор</h3>
-              <p class="mod-author">by LenaBuilds</p>
-              <div class="mod-meta"><span class="star">★ 4.5</span><span class="sep"></span><span>156 МБ</span></div>
-            </div>
-            <div class="mod-footer">
-              <button class="btn ghost small js-subscribe">Подписаться</button>
-              <button class="icon-btn" aria-label="Ещё">⋯</button>
-            </div>
-          </article>
-
-          <article class="mod-card">
-            <div class="mod-thumb thumb-5">
-              <span class="mod-icon">🔊</span>
-            </div>
-            <div class="mod-body">
-              <h3>Звуки оружия</h3>
-              <p class="mod-author">by AudioSmith</p>
-              <div class="mod-meta"><span class="star">★ 4.4</span><span class="sep"></span><span>45 МБ</span></div>
-            </div>
-            <div class="mod-footer">
-              <button class="btn ghost small js-subscribe">Подписаться</button>
-              <button class="icon-btn" aria-label="Ещё">⋯</button>
-            </div>
-          </article>
-
-          <article class="mod-card">
-            <div class="mod-thumb thumb-6">
-              <span class="mod-icon">🛠️</span>
-            </div>
-            <div class="mod-body">
-              <h3>Инструменты билдера</h3>
-              <p class="mod-author">by Construct</p>
-              <div class="mod-meta"><span class="star">★ 4.6</span><span class="sep"></span><span>6 МБ</span></div>
-            </div>
-            <div class="mod-footer">
-              <button class="btn ghost small js-subscribe">Подписаться</button>
-              <button class="icon-btn" aria-label="Ещё">⋯</button>
-            </div>
-          </article>
-        </div>
-      </section>
-
-      <!-- ------------------------------------------------ addons -->
-      <section class="screen" id="screen-addons">
-        <div class="section-head">
-          <div>
-            <h2>Локальные аддоны</h2>
-            <p>Включение и отключение без удаления файлов.</p>
-          </div>
-          <button class="btn ghost">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h6l2 2h10v10H3V7Z"/></svg>
-            Папка addons
-          </button>
-        </div>
-
-        <div class="addon-list">
-          <div class="addon-row">
-            <div class="addon-icon" style="background: rgba(66,120,255,.14);">🗺️</div>
-            <div class="addon-info">
-              <strong>Infinite Map Pack</strong>
-              <span>.gma · 340 МБ · SpaceMuffin</span>
-            </div>
-            <span class="status on">Включён</span>
-            <label class="switch"><input type="checkbox" checked><span></span></label>
-          </div>
-
-          <div class="addon-row">
-            <div class="addon-icon" style="background: rgba(255,159,28,.14);">🔧</div>
-            <div class="addon-info">
-              <strong>Улучшенный HUD</strong>
-              <span>.gma · 12 МБ · PixelPanda</span>
-            </div>
-            <span class="status on">Включён</span>
-            <label class="switch"><input type="checkbox" checked><span></span></label>
-          </div>
-
-          <div class="addon-row">
-            <div class="addon-icon" style="background: rgba(66,211,146,.14);">🎨</div>
-            <div class="addon-info">
-              <strong>Мебель и декор</strong>
-              <span>папка · 156 МБ · LenaBuilds</span>
-            </div>
-            <span class="status">Отключён</span>
-            <label class="switch"><input type="checkbox"><span></span></label>
-          </div>
-
-          <div class="addon-row">
-            <div class="addon-icon" style="background: rgba(180,120,255,.14);">🔊</div>
-            <div class="addon-info">
-              <strong>Звуки оружия</strong>
-              <span>.gma · 45 МБ · AudioSmith</span>
-            </div>
-            <span class="status">Отключён</span>
-            <label class="switch"><input type="checkbox"><span></span></label>
-          </div>
-
-          <div class="addon-row">
-            <div class="addon-icon" style="background: rgba(255,107,107,.14);">🛠️</div>
-            <div class="addon-info">
-              <strong>Инструменты билдера</strong>
-              <span>.gma · 6 МБ · Construct</span>
-            </div>
-            <span class="status on">Включён</span>
-            <label class="switch"><input type="checkbox" checked><span></span></label>
-          </div>
-        </div>
-
-        <div class="addons-note">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
-          Отключённые аддоны хранятся в <code>garrysmod/addons_disabled</code> и не загружаются игрой.
-        </div>
-      </section>
-
-      <!-- ------------------------------------------------ settings -->
-      <section class="screen" id="screen-settings">
-        <div class="section-head">
-          <div>
-            <h2>Общие</h2>
-            <p>Пути, параметры запуска и поведение лаунчера.</p>
-          </div>
-        </div>
-
-        <div class="settings-grid">
-          <div class="panel">
-            <h3>Garry's Mod</h3>
-            <div class="field">
-              <label for="game-path">Папка игры</label>
-              <div class="input-row">
-                <input class="input" id="game-path" value="E:\SteamLibrary\steamapps\common\GarrysMod\garrysmod" readonly>
-                <button class="btn ghost small">Обзор</button>
-              </div>
-            </div>
-            <div class="field">
-              <label for="launch-opts">Параметры запуска</label>
-              <input class="input" id="launch-opts" value="-dxlevel 95 -console">
-            </div>
-            <div class="field">
-              <label for="steam-path">Steam</label>
-              <input class="input" id="steam-path" value="C:\Program Files (x86)\Steam" readonly>
-            </div>
-          </div>
-
-          <div class="panel">
-            <h3>Поведение</h3>
-            <div class="setting-row">
-              <div>
-                <strong>Запускать Steam</strong>
-                <span>Если клиент ещё не открыт</span>
-              </div>
-              <label class="switch"><input type="checkbox" checked><span></span></label>
-            </div>
-            <div class="setting-row">
-              <div>
-                <strong>Сворачивать лаунчер</strong>
-                <span>При старте игры</span>
-              </div>
-              <label class="switch"><input type="checkbox" checked><span></span></label>
-            </div>
-            <div class="setting-row">
-              <div>
-                <strong>Проверять обновления</strong>
-                <span>Аддонов при запуске</span>
-              </div>
-              <label class="switch"><input type="checkbox"><span></span></label>
-            </div>
-          </div>
-        </div>
-      </section>
-    </main>
+  <!-- ------------------------------------------------------------ searching -->
+  <div class="overlay" id="search-overlay" hidden>
+    <div class="search-card">
+      <div class="spinner"></div>
+      <strong>Searching for Garry's Mod…</strong>
+      <span>Checking Steam and game libraries</span>
+    </div>
   </div>
 
   <script>
-    const navItems = document.querySelectorAll('.nav-item');
-    const screens = document.querySelectorAll('.screen');
-    const screenTitle = document.getElementById('screen-title');
+    const pageMeta = {
+      play: ['Garry\'s Mod', 'Install, launch and quick access'],
+      workshop: ['Workshop', 'Steam subscriptions and installed addons'],
+      addons: ['Addons', 'Local files and folders'],
+      settings: ['Settings', 'Paths, launch and behavior'],
+      about: ['About', 'Developers and build information']
+    };
 
-    navItems.forEach(item => {
+    let gameFound = true;
+
+    document.querySelectorAll('.nav-item').forEach(item => {
       item.addEventListener('click', () => {
-        navItems.forEach(i => i.classList.toggle('active', i === item));
-        screens.forEach(s => s.classList.toggle('active', s.id === 'screen-' + item.dataset.screen));
-        screenTitle.textContent = item.querySelector('.nav-label').textContent;
+        document.querySelectorAll('.nav-item').forEach(i => i.classList.toggle('active', i === item));
+        document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + item.dataset.screen));
+        const [title, sub] = pageMeta[item.dataset.screen];
+        document.getElementById('page-title').textContent = title;
+        document.getElementById('page-sub').textContent = sub;
       });
     });
+
+    function setGameStatus(found) {
+      document.getElementById('game-dot').className = 'dot ' + (found ? 'ok' : 'bad');
+      document.getElementById('game-chip-title').textContent = found ? "Garry's Mod" : 'Game not found';
+      document.getElementById('game-chip-path').textContent = found ? 'Steam · detected' : 'Select game folder';
+
+      const tag = document.getElementById('game-tag');
+      tag.className = 'tag ' + (found ? 'ok' : 'bad');
+      tag.innerHTML = found
+        ? '<svg class="icon"><use href="#i-check"/></svg> Installed'
+        : '<svg class="icon"><use href="#i-alert"/></svg> Not found';
+
+      document.getElementById('install-dot').className = 'dot ' + (found ? 'ok' : 'bad');
+      document.getElementById('install-title').textContent = found ? 'Installation found' : 'Installation not found';
+      document.querySelectorAll('.js-launch').forEach(b => b.disabled = !found);
+    }
+
+    function openInstallDialog(withError = false, markMissing = false) {
+      if (markMissing) {
+        gameFound = false;
+        setGameStatus(false);
+      }
+      document.getElementById('install-overlay').hidden = false;
+      document.getElementById('install-error').hidden = !withError;
+      const input = document.getElementById('game-folder');
+      input.value = withError ? 'E:\\Games\\Source Games' : '';
+      input.focus();
+      input.select();
+    }
+
+    function closeInstallDialog() {
+      document.getElementById('install-overlay').hidden = true;
+      if (!gameFound) {
+        document.getElementById('no-game-banner').hidden = false;
+      }
+    }
+
+    function pickFolder() {
+      document.getElementById('game-folder').value = 'E:\\SteamLibrary\\steamapps\\common\\GarrysMod';
+    }
+
+    function submitFolder() {
+      const input = document.getElementById('game-folder');
+      const raw = input.value.trim();
+      const normalized = raw.replace(/\//g, '\\').replace(/\\+$/, '');
+      const valid = /(^|\\)(GarrysMod|garrysmod)$/i.test(normalized);
+
+      if (!valid) {
+        document.getElementById('install-error').hidden = false;
+        input.focus();
+        return;
+      }
+
+      const finalPath = /garrysmod$/i.test(normalized) && !/GarrysMod$/i.test(normalized)
+        ? normalized
+        : normalized + '\\garrysmod';
+
+      gameFound = true;
+      document.querySelectorAll('.js-game-path').forEach(el => { el.textContent = finalPath; });
+      document.getElementById('install-overlay').hidden = true;
+      document.getElementById('no-game-banner').hidden = true;
+      setGameStatus(true);
+    }
+
+    function showSearching(forceNotFound = false) {
+      document.getElementById('search-overlay').hidden = false;
+      setTimeout(() => {
+        document.getElementById('search-overlay').hidden = true;
+        if (forceNotFound || !gameFound) openInstallDialog(false, true);
+      }, 1300);
+    }
 
     document.querySelectorAll('.js-subscribe').forEach(btn => {
       btn.addEventListener('click', () => {
         const installed = btn.classList.toggle('installed');
-        btn.textContent = installed ? 'Установлено' : 'Подписаться';
+        btn.classList.toggle('ghost', !installed);
+        btn.textContent = installed ? 'Installed' : 'Subscribe';
       });
     });
 
     document.querySelectorAll('.switch input').forEach(input => {
       input.addEventListener('change', () => {
         const row = input.closest('.addon-row');
-        const status = row.querySelector('.status');
-        if (!status) return;
-        status.textContent = input.checked ? 'Включён' : 'Отключён';
-        status.classList.toggle('on', input.checked);
+        const tag = row.querySelector('.tag');
+        tag.textContent = input.checked ? 'Enabled' : 'Disabled';
+        tag.className = 'tag ' + (input.checked ? 'ok' : 'muted');
+
+        const path = row.querySelector('.addon-path');
+        if (path) {
+          path.textContent = (input.checked ? 'addons/' : 'addons_disabled/') + path.dataset.name;
+        }
+      });
+    });
+
+    document.querySelectorAll('.filter').forEach(filter => {
+      filter.addEventListener('click', () => {
+        filter.parentElement.querySelectorAll('.filter').forEach(f => f.classList.toggle('active', f === filter));
       });
     });
   </script>
