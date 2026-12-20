@@ -1,12 +1,73 @@
 cmake_minimum_required(VERSION 3.16)
 project(PGL LANGUAGES CXX)
 
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
 add_library(pgl_backend STATIC src/workshop.cpp src/workshop_log.cpp)
 target_include_directories(pgl_backend PUBLIC src)
 target_compile_features(pgl_backend PUBLIC cxx_std_17)
 if(MSVC)
     target_compile_options(pgl_backend PUBLIC /utf-8)
 endif()
+
+# ------------------------------------------------------------------ desktop UI
+
+include(FetchContent)
+
+set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
+
+FetchContent_Declare(glfw
+    GIT_REPOSITORY https://github.com/glfw/glfw.git
+    GIT_TAG 3.4
+    GIT_SHALLOW TRUE)
+FetchContent_MakeAvailable(glfw)
+
+FetchContent_Declare(imgui
+    GIT_REPOSITORY https://github.com/ocornut/imgui.git
+    GIT_TAG v1.91.9b
+    GIT_SHALLOW TRUE)
+FetchContent_MakeAvailable(imgui)
+
+find_package(OpenGL REQUIRED)
+find_package(Threads REQUIRED)
+
+add_executable(pgl_launcher WIN32
+    src/main.cpp
+    ${imgui_SOURCE_DIR}/imgui.cpp
+    ${imgui_SOURCE_DIR}/imgui_draw.cpp
+    ${imgui_SOURCE_DIR}/imgui_tables.cpp
+    ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp)
+
+target_include_directories(pgl_launcher PRIVATE
+    ${imgui_SOURCE_DIR}
+    ${imgui_SOURCE_DIR}/backends)
+
+target_link_libraries(pgl_launcher PRIVATE
+    pgl_backend
+    glfw
+    OpenGL::GL
+    Threads::Threads)
+
+if(WIN32)
+    target_link_libraries(pgl_launcher PRIVATE shell32)
+endif()
+
+if(MINGW)
+    # Portable exe without MinGW runtime DLLs.
+    target_link_options(pgl_launcher PRIVATE -static)
+endif()
+
+if(MSVC)
+    target_compile_options(pgl_launcher PRIVATE /utf-8)
+endif()
+
+# ------------------------------------------------------------------ tests
 
 include(CTest)
 if(BUILD_TESTING)

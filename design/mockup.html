@@ -15,9 +15,9 @@
       --text: #e9ecf1;
       --muted: #99a1ad;
       --dim: #6b7481;
-      --accent: #ff8a00;
-      --accent-2: #ffb14d;
-      --accent-ink: #1a1205;
+      --accent: #2f81f7;
+      --accent-2: #8fbcff;
+      --accent-ink: #ffffff;
       --success: #67c98a;
       --danger: #e3564f;
       --mono: "Cascadia Mono", "Cascadia Code", Consolas, "Courier New", monospace;
@@ -64,7 +64,7 @@
     .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
     .dot.ok { background: var(--success); box-shadow: 0 0 8px rgba(103, 201, 138, .55); }
     .dot.bad { background: var(--danger); box-shadow: 0 0 8px rgba(227, 86, 79, .5); }
-    .dot.warn { background: var(--accent); box-shadow: 0 0 8px rgba(255, 138, 0, .5); }
+    .dot.warn { background: var(--accent); box-shadow: 0 0 8px rgba(47, 129, 247, .5); }
 
     /* ---------------------------------------------------------------- window */
 
@@ -259,7 +259,7 @@
     .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
 
     .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-    .btn.primary:hover { background: #ffa333; border-color: #ffa333; }
+    .btn.primary:hover { background: #5b9dff; border-color: #5b9dff; }
 
     .btn.ghost { background: transparent; }
     .btn.ghost:hover { background: rgba(255, 255, 255, .04); }
@@ -290,7 +290,7 @@
     }
 
     .input::placeholder { color: #56606c; }
-    .input:focus { border-color: rgba(255, 138, 0, .55); box-shadow: 0 0 0 3px rgba(255, 138, 0, .1); }
+    .input:focus { border-color: rgba(47, 129, 247, .55); box-shadow: 0 0 0 3px rgba(47, 129, 247, .1); }
     .input.mono { font-family: var(--mono); font-size: 11.5px; }
 
     select.input {
@@ -325,7 +325,7 @@
     .tag.ok { color: var(--success); border-color: rgba(103, 201, 138, .3); background: rgba(103, 201, 138, .07); }
     .tag.bad { color: var(--danger); border-color: rgba(227, 86, 79, .3); background: rgba(227, 86, 79, .07); }
     .tag.muted { color: var(--dim); }
-    .tag.warn { color: var(--accent-2); border-color: rgba(255, 138, 0, .3); background: rgba(255, 138, 0, .07); }
+    .tag.warn { color: var(--accent-2); border-color: rgba(47, 129, 247, .3); background: rgba(47, 129, 247, .07); }
 
     .link-btn {
       padding: 0;
@@ -397,7 +397,7 @@
       width: 180px;
       height: 180px;
       border-radius: 50%;
-      background: radial-gradient(circle, rgba(255, 138, 0, .22), transparent 65%);
+      background: radial-gradient(circle, rgba(47, 129, 247, .22), transparent 65%);
     }
 
     .cover-glyph {
@@ -408,7 +408,7 @@
       letter-spacing: -5px;
       color: var(--accent);
       opacity: .92;
-      text-shadow: 0 10px 30px rgba(255, 138, 0, .25);
+      text-shadow: 0 10px 30px rgba(47, 129, 247, .25);
     }
 
     .cover-label {
@@ -471,7 +471,7 @@
     .kv strong { color: var(--text); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
     .meter { height: 4px; margin-top: 10px; border-radius: 3px; background: #232830; overflow: hidden; }
-    .meter span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #ff8a00, #ffb14d); }
+    .meter span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #2f81f7, #8fbcff); }
 
     .activity { list-style: none; margin: 0; padding: 0; }
 
@@ -560,7 +560,7 @@
       content: "";
       position: absolute;
       inset: 0;
-      background: radial-gradient(circle at 50% 125%, rgba(255, 138, 0, .13), transparent 62%);
+      background: radial-gradient(circle at 50% 125%, rgba(47, 129, 247, .13), transparent 62%);
       pointer-events: none;
     }
 
@@ -605,7 +605,7 @@
     }
 
     .mod-state.on { color: var(--success); background: rgba(9, 22, 16, .8); border: 1px solid rgba(103, 201, 138, .3); }
-    .mod-state.hot { color: var(--accent-2); background: rgba(28, 20, 8, .8); border: 1px solid rgba(255, 138, 0, .3); }
+    .mod-state.hot { color: var(--accent-2); background: rgba(8, 16, 30, .8); border: 1px solid rgba(47, 129, 247, .3); }
 
     .mod-body { padding: 10px 11px 8px; min-width: 0; }
     .mod-body h3 { margin: 0 0 2px; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -698,7 +698,7 @@
       transition: transform .16s ease, background .16s ease;
     }
 
-    .switch input:checked + span { background: rgba(255, 138, 0, .35); }
+    .switch input:checked + span { background: rgba(47, 129, 247, .35); }
     .switch input:checked + span::before { transform: translateX(14px); background: var(--accent); }
 
     .table-note { display: flex; align-items: center; gap: 7px; margin-top: 10px; font-size: 10.5px; color: var(--dim); }
@@ -1037,7 +1037,7 @@
                   <h2>Garry's Mod</h2>
                   <span class="tag ok" id="game-tag"><svg class="icon"><use href="#i-check"/></svg> Installed</span>
                 </div>
-                <div class="path js-game-path" title="E:\SteamLibrary\steamapps\common\GarrysMod\garrysmod">E:\SteamLibrary\steamapps\common\GarrysMod\garrysmod</div>
+                <div class="path js-game-path" title="E:\SteamLibrary\steamapps\common\GarrysMod">E:\SteamLibrary\steamapps\common\GarrysMod</div>
                 <div class="game-meta">
                   <span>Steam · AppID 4000</span><span class="meta-sep"></span>
                   <span>Updated today</span><span class="meta-sep"></span>
@@ -1316,7 +1316,7 @@
                   <div class="setting-label">Garry's Mod folder</div>
                   <div class="setting-desc">Game root that contains the garrysmod folder.</div>
                   <div class="input-row">
-                    <input class="input mono js-game-path" value="E:\SteamLibrary\steamapps\common\GarrysMod\garrysmod" readonly>
+                    <input class="input mono js-game-path" value="E:\SteamLibrary\steamapps\common\GarrysMod" readonly>
                     <button class="btn" onclick="openInstallDialog(false, false)">Change…</button>
                   </div>
                 </div>
@@ -1334,7 +1334,7 @@
                   <span class="dot ok" id="install-dot"></span>
                   <div>
                     <strong id="install-title">Installation found</strong>
-                    <div class="path js-game-path">E:\SteamLibrary\steamapps\common\GarrysMod\garrysmod</div>
+                    <div class="path js-game-path">E:\SteamLibrary\steamapps\common\GarrysMod</div>
                   </div>
                   <button class="link-btn" onclick="showSearching()">Check again</button>
                 </div>
@@ -1514,9 +1514,8 @@
         return;
       }
 
-      const finalPath = /garrysmod$/i.test(normalized) && !/GarrysMod$/i.test(normalized)
-        ? normalized
-        : normalized + '\\garrysmod';
+      // The backend expects the game root (the folder that contains garrysmod).
+      const finalPath = normalized;
 
       gameFound = true;
       document.querySelectorAll('.js-game-path').forEach(el => { el.textContent = finalPath; });
