@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 project(PGL LANGUAGES CXX)
 
-add_library(pgl_backend STATIC src/workshop.cpp)
+add_library(pgl_backend STATIC src/workshop.cpp src/workshop_log.cpp)
 target_include_directories(pgl_backend PUBLIC src)
 target_compile_features(pgl_backend PUBLIC cxx_std_17)
 if(MSVC)

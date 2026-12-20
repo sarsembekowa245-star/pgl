@@ -96,8 +96,7 @@ bool regular_directory(const fs::path& path) {
 }
 } // namespace
 
-Result install(const fs::path& game, const fs::path& steamcmd, std::string_view item) try {
-    const auto id = item_id(item);
+static Result install_impl(const fs::path& game, const fs::path& steamcmd, const std::string& id) try {
     if (id.empty()) return {Status::invalid_item};
     auto root = gmod::validate_selection(game);
     if (!root || !regular_directory(*root / "garrysmod")) return {Status::invalid_game};
@@ -148,5 +147,14 @@ Result install(const fs::path& game, const fs::path& steamcmd, std::string_view 
     return {Status::installed, target};
 } catch (const std::system_error&) {
     return {Status::filesystem_error};
+}
+
+void log_result(std::string_view id, Status status) noexcept;
+
+Result install(const fs::path& game, const fs::path& steamcmd, std::string_view item) {
+    const auto id = item_id(item);
+    auto result = install_impl(game, steamcmd, id);
+    log_result(id, result.status);
+    return result;
 }
 } // namespace gmod::workshop

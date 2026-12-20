@@ -14,11 +14,12 @@ struct Result {
     std::filesystem::path file{};
 };
 
-// Для интерфейса. Запускать в фоновом потоке, по одному запросу на SteamCMD.
-// game — корень из find_installation() или validate_selection().
-// steamcmd — абсолютный путь к установленному клиенту, item — ID или ссылка.
-// file заполнен при installed и already_installed. Это локальная установка
-// без подписки. После успеха обновить список аддонов.
+// Путь к текстовому журналу для кнопки «Открыть лог».
+std::filesystem::path log_path();
+
+// Вызывать в фоновом потоке, по одному запросу на SteamCMD.
+// game — проверенный корень, steamcmd — абсолютный путь, item — ID или ссылка.
+// При installed и already_installed поле file содержит путь к локальному аддону.
 Result install(const std::filesystem::path& game,
                const std::filesystem::path& steamcmd, std::string_view item);
 } // namespace gmod::workshop

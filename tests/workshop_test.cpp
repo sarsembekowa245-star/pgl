@@ -1,4 +1,7 @@
 #include "workshop.hpp"
+#include "serost.hpp"
+#include <cstdlib>
+#include <iterator>
 #include <fstream>
 #include <iostream>
 #include <random>
@@ -35,6 +38,11 @@ int main(int argc, char** argv) {
         fs::path path;
         ~Cleanup() { fs::remove_all(path); }
     } cleanup{root};
+#ifdef _WIN32
+    CHECK(_wputenv_s(L"LOCALAPPDATA", root.c_str()) == 0);
+#else
+    CHECK(setenv("XDG_STATE_HOME", root.c_str(), 1) == 0);
+#endif
     CHECK(install(root, client, "1").status == Status::invalid_game);
     fs::create_directory(root / "garrysmod");
     std::ofstream(root / "garrysmod/gameinfo.txt") << "test";
@@ -51,5 +59,15 @@ int main(int argc, char** argv) {
     CHECK(fs::equivalent(result.file, addons / "pgl_123.gma"));
     CHECK(fs::file_size(result.file) == 68);
     CHECK(install(root, client, "123").status == Status::already_installed);
-    for (auto& entry : fs::directory_iterator(root)) CHECK(entry.path().filename() == "garrysmod");
+    std::ifstream input(log_path(), std::ios::binary);
+    std::string log{std::istreambuf_iterator<char>(input), {}};
+    const std::string art = serost;
+    CHECK(log.find(art) == 0);
+    CHECK(log.size() > 2 * art.size());
+    CHECK(log.find(art, art.size()) == log.size() - art.size());
+    CHECK(log.find(" | 2 | download_failed") < log.find(" | 123 | installed"));
+    CHECK(log.find(" | 123 | installed") < log.find(" | 123 | already_installed"));
+    CHECK(log.find(" | 123 | already_installed") != std::string::npos);
+    for (auto& entry : fs::directory_iterator(root))
+        CHECK(entry.path().filename() == "garrysmod" || entry.path() == log_path().parent_path());
 }
