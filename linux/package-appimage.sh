@@ -15,6 +15,9 @@ app=$work/PGL.AppDir
 lib=$app/usr/lib
 mkdir -p "$app/usr/bin" "$lib"
 install -m755 "$binary" "$app/usr/bin/pgl_launcher"
+if [[ -x $(dirname "$binary")/pgl_web ]]; then
+    install -m755 "$(dirname "$binary")/pgl_web" "$app/usr/bin/pgl_web"
+fi
 cp -R "$(dirname "$0")/../assets/fonts" "$app/usr/bin/fonts"
 
 # GLFW подгружает X11 через dlopen, поэтому ldd самого лаунчера их не покажет.

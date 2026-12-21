@@ -42,7 +42,7 @@ fi
 if [[ $use_nix == auto && -e /etc/NIXOS ]] && command -v nix-shell >/dev/null; then
     packages=(cmake gnumake gcc)
     if [[ $ui == ON ]]; then
-        packages+=(git pkg-config libGL libx11 libxrandr libxinerama libxcursor libxi)
+        packages+=(git pkg-config libGL libx11 libxrandr libxinerama libxcursor libxi qt6.qtwebengine qt6.qtbase)
         if [[ $appimage == true ]]; then packages+=(squashfsTools curl glibc.bin); fi
     fi
     printf -v command_line '%q ' bash ./linux/build.sh --no-nix "${original_args[@]}"

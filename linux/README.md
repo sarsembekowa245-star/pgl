@@ -6,7 +6,7 @@ The Linux binary is built by GitHub Actions on every push to `main`:
 
 The artifact requires a GitHub sign-in to download; the API rejects anonymous
 downloads with HTTP 401. After downloading, unpack `pgl_launcher` into this
-folder together with the fonts directory.
+folder together with pgl_web and the fonts directory.
 
 ## Локальная сборка
 
@@ -20,7 +20,7 @@ folder together with the fonts directory.
 
 ```sh
 sudo apt install build-essential cmake git pkg-config libx11-dev libxrandr-dev \
-  libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev
+  libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev qt6-webengine-dev
 ```
 
 Скрипт выбирает Ninja, если он доступен, иначе использует Make.
@@ -60,3 +60,12 @@ sudo apt install build-essential cmake git pkg-config libx11-dev libxrandr-dev \
 
 Внутри находятся лаунчер, загрузчик и библиотеки. Для работы нужны графическая
 сессия X11 или XWayland и драйвер OpenGL. SteamCMD устанавливается отдельно.
+
+## Браузер Workshop
+
+При наличии Qt 6 WebEngine Widgets (6.2 или новее) CMake собирает `pgl_web`
+рядом с лаунчером. Параметр `-- -DPGL_WEB=OFF` отключает сборку браузера.
+AppImage включает вспомогательный процесс. Для его работы нужны библиотеки,
+плагины и ресурсы Qt WebEngine из системы сборки. На NixOS пути к ним
+ссылаются на Nix Store. Если на другом компьютере их нет, пересобери
+приложение на нём или используй **Install by link**.

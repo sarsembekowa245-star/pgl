@@ -27,6 +27,8 @@ fs::path log_path() {
 static const char* message(Status status) {
     switch (status) {
         case Status::installed: return "installed";
+        case Status::updated: return "updated";
+        case Status::removed: return "removed";
         case Status::already_installed: return "already_installed";
         case Status::invalid_item: return "invalid_item";
         case Status::invalid_game: return "invalid_game";

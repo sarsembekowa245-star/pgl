@@ -19,10 +19,10 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <exception>
 #include <fstream>
 #include <functional>
 #include <memory>
-#include <mutex>
 #include <optional>
 #include <string>
 #include <thread>
@@ -38,6 +38,15 @@
 #include "gmod_finder.hpp"
 #include "game_launch.hpp"
 #include "workshop.hpp"
+#include "workshop_browser.hpp"
+#ifdef _WIN32
+extern "C" HWND glfwGetWin32Window(GLFWwindow*);
+#else
+extern "C" unsigned long glfwGetX11Window(GLFWwindow*);
+#endif
+#include "addons.hpp"
+#include "serost.hpp"
+#include "steamcmd.hpp"
 
 namespace fs = std::filesystem;
 
@@ -82,29 +91,34 @@ public:
         if (thread_.joinable()) thread_.join();
         auto state = std::make_shared<State>();
         state_ = state;
-        thread_ = std::thread([state, fn = std::move(fn)]() mutable {
-            T value = fn();
-            {
-                std::lock_guard<std::mutex> lock(state->mutex);
-                state->result = std::move(value);
-            }
+        try {
+            thread_ = std::thread([state, fn = std::move(fn)]() mutable {
+                try {
+                    state->result = fn();
+                } catch (...) {
+                    state->error = std::current_exception();
+                }
+                state->done.store(true);
+            });
+        } catch (...) {
+            state->error = std::current_exception();
             state->done.store(true);
-        });
+        }
     }
 
-    bool Poll(T& out) {
+    bool Poll(T& out, bool& active) {
         if (!state_ || !state_->done.load()) return false;
+        active = false;
         if (thread_.joinable()) thread_.join();
-        std::lock_guard<std::mutex> lock(state_->mutex);
-        if (!state_->result) return false;
-        out = std::move(*state_->result);
-        state_->result.reset();
+        auto state = std::move(state_);
+        if (state->error) std::rethrow_exception(state->error);
+        out = std::move(*state->result);
         return true;
     }
 
 private:
     struct State {
-        std::mutex mutex;
+        std::exception_ptr error;
         std::optional<T> result;
         std::atomic<bool> done{false};
     };
@@ -115,13 +129,11 @@ private:
 
 // ------------------------------------------------------------------ app state
 
-struct AddonEntry {
-    fs::path path;
-    std::uintmax_t size = 0;
-};
+using AddonEntry = gmod::addons::Entry;
 
 struct AppState {
     fs::path gameRoot;
+    fs::path lastGameRoot; // Retain the addon location during a Steam update.
     fs::path steamcmd;
 
     int tab = 0;
@@ -129,10 +141,10 @@ struct AppState {
     bool statusError = false;
 
     bool searching = false;
+    bool ignoreSearch = false;
     BackgroundTask<std::optional<fs::path>> searchTask;
 
     bool installOpen = false;
-    bool focusInstall = false;
     bool focusFolderInput = false;
     std::string installError;
     char folderInput[1024] = {};
@@ -144,7 +156,12 @@ struct AppState {
     bool installing = false;
     BackgroundTask<gmod::workshop::Result> installTask;
     char workshopItem[512] = {};
-    char steamcmdInput[1024] = {};
+    char steamcmdInput[4096] = {};
+    BackgroundTask<gmod::steamcmd::Result> clientTask;
+    bool findingClient = false;
+    bool downloadingClient = false;
+    std::string clientStatus;
+    bool clientError = false;
 
     char launchOptions[256] = "-dxlevel 95 -console";
     bool useSteam = false;
@@ -154,10 +171,22 @@ struct AppState {
     bool minimizeOnLaunch = true;
 
     std::vector<AddonEntry> addons;
+    BackgroundTask<std::vector<AddonEntry>> scanTask;
+    bool scanning = false;
     bool addonsDirty = true;
+    bool showDownloads = false;
+    std::size_t downloaded = 0;
+    std::uintmax_t installedBytes = 0;
+#ifndef _WIN32
+    std::vector<pid_t> openers;
+#endif
 };
 
 static AppState g;
+static WorkshopBrowser browser;
+static bool showManual = false;
+static std::optional<AddonEntry> pendingAction;
+static bool confirmUpdate = false;
 static GLFWwindow* g_window = nullptr;
 
 static ImFont* g_font = nullptr;
@@ -230,7 +259,7 @@ static void SaveConfig() {
     out << "useSteam=" << g.useSteam << "\n"
         << "minimize=" << g.minimizeOnLaunch << "\n"
         << "options=" << g.launchOptions << "\n";
-    out << "game=" << U8(g.gameRoot) << "\n";
+    out << "game=" << U8(g.gameRoot.empty() ? g.lastGameRoot : g.gameRoot) << "\n";
     out << "steamcmd=" << U8(g.steamcmd) << "\n";
 }
 
@@ -270,29 +299,36 @@ static void LoadConfig() {
         if (auto valid = gmod::validate_selection(g.gameRoot)) {
             g.gameRoot = *valid;
         } else {
+            g.lastGameRoot = g.gameRoot;
             g.gameRoot.clear();
         }
     }
 }
 
-static void OpenPath(const fs::path& path) {
-    if (path.empty()) return;
+static bool OpenPath(const fs::path& path) {
+    if (path.empty()) {
+        SetStatus("Select a folder first.", true);
+        return false;
+    }
 #ifdef _WIN32
-    ShellExecuteW(nullptr, L"open", path.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    if (reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", path.c_str(), nullptr,
+                                               nullptr, SW_SHOWNORMAL)) > 32) return true;
 #else
-    const std::string command = "xdg-open '" + path.string() + "' >/dev/null 2>&1 &";
-    std::system(command.c_str());
+    std::string target = path.string();
+    char opener[] = "xdg-open";
+    char* args[] = {opener, target.data(), nullptr};
+    pid_t pid;
+    if (posix_spawnp(&pid, opener, nullptr, nullptr, args, environ) == 0) {
+        g.openers.push_back(pid);
+        return true;
+    }
 #endif
+    SetStatus("Could not open " + U8(path), true);
+    return false;
 }
 
-static void OpenUrl(const char* url) {
-#ifdef _WIN32
-    const std::wstring wide(url, url + std::strlen(url));
-    ShellExecuteW(nullptr, L"open", wide.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-#else
-    const std::string command = std::string("xdg-open '") + url + "' >/dev/null 2>&1 &";
-    std::system(command.c_str());
-#endif
+static bool OpenUrl(const char* url) {
+    return OpenPath(fs::u8path(url));
 }
 
 static void LaunchGame() {
@@ -302,7 +338,7 @@ static void LaunchGame() {
     }
     SaveConfig();
     if (g.useSteam) {
-        OpenUrl("steam://rungameid/4000");
+        if (!OpenUrl("steam://rungameid/4000")) return;
         SetStatus("Launch request sent to Steam.");
     } else {
 #ifndef _WIN32
@@ -323,36 +359,47 @@ static void LaunchGame() {
 
 // ------------------------------------------------------------------ work
 
-static void RefreshAddons() {
-    g.addons.clear();
-    g.addonsDirty = false;
-    if (g.gameRoot.empty()) return;
-
-    const fs::path dir = g.gameRoot / "garrysmod" / "addons";
-    std::error_code ec;
-    if (!fs::is_directory(dir, ec)) return;
-
-    for (fs::directory_iterator it(dir, fs::directory_options::skip_permission_denied, ec), end;
-         !ec && it != end; it.increment(ec)) {
-        std::error_code entryEc;
-        if (!it->is_regular_file(entryEc) || it->path().extension() != ".gma") continue;
-        g.addons.push_back({it->path(), it->file_size(entryEc)});
+static void SetAddons(std::vector<AddonEntry> items) {
+    const bool firstScan = g.addons.empty();
+    g.addons = std::move(items);
+    g.downloaded = 0;
+    g.installedBytes = 0;
+    for (const auto& entry : g.addons) {
+        if (gmod::addons::needs_install(entry)) ++g.downloaded;
+        else g.installedBytes += entry.size;
     }
+    if (firstScan || !g.downloaded)
+        g.showDownloads = g.downloaded && g.downloaded == g.addons.size();
+}
 
-    std::sort(g.addons.begin(), g.addons.end(), [](const AddonEntry& a, const AddonEntry& b) {
-        return a.path.filename().wstring() < b.path.filename().wstring();
-    });
+static void RefreshAddons(bool background = false) {
+    if (g.scanning || g.installing) return;
+    g.addonsDirty = false;
+    if (!g.gameRoot.empty() && !gmod::validate_selection(g.gameRoot)) {
+        g.lastGameRoot = g.gameRoot;
+        g.gameRoot.clear();
+    }
+    if (g.gameRoot.empty() && !g.lastGameRoot.empty()) {
+        if (auto valid = gmod::validate_selection(g.lastGameRoot)) g.gameRoot = *valid;
+    }
+    const auto& root = g.gameRoot.empty() ? g.lastGameRoot : g.gameRoot;
+    if (!background) {
+        SetAddons(gmod::addons::list(root, g.steamcmd));
+        return;
+    }
+    g.scanTask.Start([root, client = g.steamcmd] { return gmod::addons::list(root, client); });
+    g.scanning = true;
 }
 
 static void StartSearch() {
-    if (g.searching) return;
+    if (g.searching || g.installing) return;
+    g.ignoreSearch = false;
     g.searching = true;
     g.searchTask.Start([] { return gmod::find_installation(); });
 }
 
 static void OpenInstallDialog(bool missing) {
     g.installOpen = true;
-    g.focusInstall = true;
     g.focusFolderInput = true;
     g.installError.clear();
     if (!missing && !g.gameRoot.empty()) {
@@ -376,6 +423,8 @@ static void SubmitFolder() {
         return;
     }
 
+    g.ignoreSearch = true;
+    if (g.gameRoot != *valid) SetAddons({});
     g.gameRoot = *valid;
     g.installOpen = false;
     g.installError.clear();
@@ -402,44 +451,103 @@ static void OpenFolderBrowser() {
     g.browserPath = path;
 }
 
-static void StartInstall() {
-    if (g.installing) return;
+static bool ClientBusy() {
+    return g.findingClient || g.downloadingClient;
+}
+
+static void StartClientTask(bool download, bool startup = false) {
+    if (ClientBusy() || g.installing) return;
+    g.downloadingClient = download;
+    g.findingClient = !download;
+    const auto preferred = startup ? g.steamcmd : fs::path{};
+    g.clientTask.Start([download, preferred] {
+        try {
+            return download ? gmod::steamcmd::download() : gmod::steamcmd::find(preferred);
+        } catch (const std::exception& e) {
+            return gmod::steamcmd::Result{{}, e.what()};
+        }
+    });
+}
+
+static void StartInstall(const AddonEntry* update = nullptr) {
+    if (g.installing || ClientBusy()) {
+        SetStatus("Wait for the current operation to finish, then press Install.", true);
+        return;
+    }
     if (g.gameRoot.empty()) {
         SetStatus("Select the Garry's Mod folder first.", true);
         return;
     }
 
-    const std::string steamcmd = Trim(g.steamcmdInput);
-    if (steamcmd.empty()) {
-        SetStatus("Enter the SteamCMD path.", true);
+    const std::string item = update ? update->id : Trim(g.workshopItem);
+    auto id = gmod::workshop::item_id(item);
+    if (id.empty()) {
+        SetStatus("Enter a numeric Workshop ID or a sharedfiles link.", true);
         return;
     }
 
-    const std::string item = Trim(g.workshopItem);
-    if (item.empty()) {
-        SetStatus("Enter a Workshop ID or link.", true);
+    const std::string steamcmd = Trim(g.steamcmdInput);
+    if (!gmod::steamcmd::usable(fs::u8path(steamcmd))) {
+        SetStatus("Choose a SteamCMD executable or click Download SteamCMD.", true);
         return;
     }
 
     g.steamcmd = FromU8(steamcmd.c_str());
     SaveConfig();
     g.installing = true;
-    SetStatus("Installing Workshop item...");
+    SetStatus((update ? "Updating Workshop item " : "Installing Workshop item ") + id + "...");
 
     const fs::path game = g.gameRoot;
     const fs::path client = g.steamcmd;
+    if (update) {
+        g.installTask.Start([game, client, entry = *update] {
+            return gmod::workshop::update(game, client, entry);
+        });
+        return;
+    }
     g.installTask.Start([game, client, item] {
         return gmod::workshop::install(game, client, item);
     });
 }
 
-static void PollBackgroundWork(bool saveSearch = true) {
+static void PollBackgroundWork(bool saveSearch = true) try {
+    auto clicked = browser.poll();
+    if (!clicked.empty() && browser.visible &&
+        gmod::workshop::item_id(clicked) == clicked) {
+        CopyToBuffer(g.workshopItem, sizeof(g.workshopItem), clicked);
+        showManual = true;
+        StartInstall();
+    }
+    if (ClientBusy()) {
+        gmod::steamcmd::Result result;
+        if (g.clientTask.Poll(result, g.findingClient ? g.findingClient : g.downloadingClient)) {
+            if (!result.path.empty()) {
+                const bool changed = result.path != g.steamcmd;
+                g.steamcmd = result.path;
+                CopyToBuffer(g.steamcmdInput, sizeof(g.steamcmdInput), U8(result.path));
+                if (changed) { SaveConfig(); g.addonsDirty = true; }
+            }
+            g.clientStatus = result.message;
+            g.clientError = result.path.empty();
+        }
+    }
 #ifndef _WIN32
+    for (auto it = g.openers.begin(); it != g.openers.end();) {
+        int status = 0;
+        const auto done = waitpid(*it, &status, WNOHANG);
+        if (done == 0 || (done < 0 && errno == EINTR)) { ++it; continue; }
+        it = g.openers.erase(it);
+        if (done > 0 && (!WIFEXITED(status) || WEXITSTATUS(status) != 0)) {
+            SetStatus("Could not open the link or folder. Check the default application.", true);
+            if (g_window && glfwGetWindowAttrib(g_window, GLFW_ICONIFIED)) glfwRestoreWindow(g_window);
+        }
+    }
     if (g.gamePid > 0) {
         int status = 0;
         const auto done = waitpid(g.gamePid, &status, WNOHANG);
         if (done == g.gamePid || (done < 0 && errno == ECHILD)) {
             g.gamePid = -1;
+            g.addonsDirty = true;
             const bool failed = !WIFEXITED(status) || WEXITSTATUS(status) != 0;
             if (g.minimizeOnLaunch && g_window) glfwRestoreWindow(g_window);
             SetStatus(failed ? "Game process failed. Check the game files or try Steam." : "Game process exited.", failed);
@@ -448,27 +556,39 @@ static void PollBackgroundWork(bool saveSearch = true) {
 #endif
     if (g.searching) {
         std::optional<fs::path> result;
-        if (g.searchTask.Poll(result)) {
-            g.searching = false;
+        if (g.searchTask.Poll(result, g.searching) && !g.ignoreSearch) {
             if (result && !result->empty()) {
+                if (g.gameRoot != *result) SetAddons({});
                 g.gameRoot = *result;
                 g.addonsDirty = true;
                 SetStatus("Garry's Mod found: " + U8(g.gameRoot));
                 if (saveSearch) SaveConfig();
-            } else if (g.gameRoot.empty()) {
-                SetStatus("Game not found. Select your game folder.", true);
-                OpenInstallDialog(true);
+            } else if (g.gameRoot.empty() && !g.installOpen && !g.folderBrowserOpen && !pendingAction) {
+                if (g.addons.empty()) {
+                    SetStatus("Game not found. Select your game folder.", true);
+                    OpenInstallDialog(true);
+                } else {
+                    SetStatus("Game installation incomplete. Downloaded addons are still listed in Addons.");
+                }
             }
         }
     }
 
     if (g.installing) {
         gmod::workshop::Result result{};
-        if (g.installTask.Poll(result)) {
-            g.installing = false;
+        if (g.installTask.Poll(result, g.installing)) {
             switch (result.status) {
+                case gmod::workshop::Status::updated:
+                    SetStatus("Updated: " + U8(result.file.filename()));
+                    g.addonsDirty = true;
+                    break;
+                case gmod::workshop::Status::removed:
+                    SetStatus("Moved to: " + U8(result.file));
+                    g.addonsDirty = true;
+                    break;
                 case gmod::workshop::Status::installed:
-                    SetStatus("Installed: " + U8(result.file.filename()));
+                    g.showDownloads = false;
+                    SetStatus("Installed in addons/gma. Restart the game: " + U8(result.file.filename()));
                     g.addonsDirty = true;
                     break;
                 case gmod::workshop::Status::already_installed:
@@ -482,7 +602,7 @@ static void PollBackgroundWork(bool saveSearch = true) {
                     SetStatus("Game folder is invalid. Select the Garry's Mod root folder.", true);
                     break;
                 case gmod::workshop::Status::client_unavailable:
-                    SetStatus("SteamCMD was not found. Check the path and permissions.", true);
+                    SetStatus("Choose a SteamCMD executable or click Download SteamCMD.", true);
                     break;
                 case gmod::workshop::Status::download_failed:
                     SetStatus("Download failed. Check the network and Workshop availability.", true);
@@ -496,6 +616,17 @@ static void PollBackgroundWork(bool saveSearch = true) {
             }
         }
     }
+    if (g.scanning) {
+        std::vector<AddonEntry> items;
+        if (g.scanTask.Poll(items, g.scanning) && !g.addonsDirty) {
+            if (g.installing) g.addonsDirty = true;
+            else SetAddons(std::move(items));
+        }
+    }
+} catch (const std::exception& e) {
+    SetStatus(std::string("Operation failed: ") + e.what(), true);
+} catch (...) {
+    SetStatus("Operation failed. Please try again.", true);
 }
 
 // ------------------------------------------------------------------ fonts and style
@@ -723,26 +854,15 @@ static bool NavItem(const char* label, int index, int icon) {
 // ------------------------------------------------------------------ dialog
 
 static void DrawFolderBrowser() {
-    ImGuiIO& io = ImGui::GetIO();
-
-    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
-                            ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(640, 480), ImGuiCond_Always);
-    if (g.focusBrowser) {
-        ImGui::SetNextWindowFocus();
-        g.focusBrowser = false;
-    }
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.078f, 0.090f, 0.110f, 1.0f));
-    ImGui::Begin("##folder_browser", nullptr,
-                 ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
-                     ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
-
     ImGui::PushFont(g_fontTitle);
     ImGui::TextUnformatted("Choose a folder");
     ImGui::PopFont();
 
     ImGui::TextColored(ui::Muted, "%s", U8(g.browserPath).c_str());
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", U8(g.browserPath).c_str());
 
+    if (ImGui::Button("Refresh")) g.focusBrowser = true;
+    ImGui::SameLine();
     if (ImGui::Button("Up")) {
         const fs::path parent = g.browserPath.parent_path();
         if (!parent.empty() && parent != g.browserPath) g.browserPath = parent;
@@ -752,24 +872,30 @@ static void DrawFolderBrowser() {
         CopyToBuffer(g.folderInput, sizeof(g.folderInput), U8(g.browserPath));
         g.folderBrowserOpen = false;
         g.installOpen = true;
-        g.focusInstall = true;
         g.focusFolderInput = true;
     }
 
     ImGui::Separator();
     ImGui::TextDisabled("Double-click a folder to open it.");
 
-    ImGui::BeginChild("##dirs", ImVec2(0, -36), ImGuiChildFlags_Borders);
-    std::error_code ec;
-    std::vector<fs::path> dirs;
-    fs::directory_iterator it(g.browserPath, fs::directory_options::skip_permission_denied, ec);
-    for (fs::directory_iterator end; !ec && it != end; it.increment(ec)) {
-        std::error_code entryEc;
-        if (it->is_directory(entryEc)) dirs.push_back(it->path());
+    ImGui::BeginChild("##dirs", ImVec2(0, -ImGui::GetFrameHeightWithSpacing()), ImGuiChildFlags_Borders);
+    static fs::path lastPath;
+    static std::vector<fs::path> dirs;
+    static std::error_code ec;
+    if (g.focusBrowser || lastPath != g.browserPath) {
+        g.focusBrowser = false;
+        lastPath = g.browserPath;
+        dirs.clear();
+        ImGui::SetScrollY(0);
+        fs::directory_iterator it(g.browserPath, ec);
+        for (fs::directory_iterator end; !ec && it != end; it.increment(ec)) {
+            std::error_code entryEc;
+            if (it->is_directory(entryEc)) dirs.push_back(it->path());
+        }
+        std::sort(dirs.begin(), dirs.end());
     }
-    std::sort(dirs.begin(), dirs.end());
-
-    if (dirs.empty()) {
+    if (ec) ImGui::TextColored(ui::Red, "Cannot read this folder.");
+    else if (dirs.empty()) {
         ImGui::TextColored(ui::Dim, "No subfolders.");
     }
     for (const fs::path& dir : dirs) {
@@ -782,38 +908,19 @@ static void DrawFolderBrowser() {
     }
     ImGui::EndChild();
 
-    if (ImGui::Button("Cancel", ImVec2(90, 0))) {
+    if (ImGui::Button("Cancel", ImVec2(90, 0)) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
         g.folderBrowserOpen = false;
         g.installOpen = true;
-        g.focusInstall = true;
         g.focusFolderInput = true;
     }
 
-    ImGui::End();
-    ImGui::PopStyleColor();
 }
 
 static void DrawInstallDialog() {
-    ImGuiIO& io = ImGui::GetIO();
-
-    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
-                            ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(560, 0), ImGuiCond_Always);
-    if (g.focusInstall) {
-        ImGui::SetNextWindowFocus();
-        g.focusInstall = false;
-    }
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.078f, 0.090f, 0.110f, 1.0f));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(20, 18));
-    ImGui::Begin("##install_dialog", nullptr,
-                 ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
-                     ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize |
-                     ImGuiWindowFlags_NoSavedSettings);
-
     ImGui::PushFont(g_fontTitle);
     ImGui::TextUnformatted("Select Garry's Mod folder");
     ImGui::PopFont();
-    ImGui::SameLine(ImGui::GetWindowWidth() - 40.0f);
+    ImGui::SameLine(ImGui::GetWindowWidth() - 44.0f);
     if (ImGui::Button("x##close_install", ImVec2(24, 24))) {
         g.installOpen = false;
         g.installError.clear();
@@ -833,12 +940,12 @@ static void DrawInstallDialog() {
         ImGui::SetKeyboardFocusHere();
         g.focusFolderInput = false;
     }
-    ImGui::InputTextWithHint("##folder", "E:\\SteamLibrary\\steamapps\\common\\GarrysMod",
-                            g.folderInput, sizeof(g.folderInput));
+    const bool submit = ImGui::InputTextWithHint("##folder", "Path to GarrysMod",
+                            g.folderInput, sizeof(g.folderInput), ImGuiInputTextFlags_EnterReturnsTrue);
     ImGui::SameLine();
     if (ImGui::Button("Browse...", ImVec2(100, 0))) OpenFolderBrowser();
 
-    ImGui::TextColored(ui::Dim, "Looking for garrysmod/gameinfo.txt or gameinfo.txt inside garrysmod.");
+    TextDim("Looking for garrysmod/gameinfo.txt");
 
     if (!g.installError.empty()) {
         ImGui::Spacing();
@@ -852,18 +959,32 @@ static void DrawInstallDialog() {
     ImGui::Spacing();
     ImGui::Separator();
 
-    const float buttonsWidth = 190.0f;
+    const float buttonsWidth = 180.0f + ImGui::GetStyle().ItemSpacing.x + ImGui::GetStyle().WindowPadding.x;
     ImGui::SetCursorPosX(ImGui::GetWindowWidth() - buttonsWidth);
-    if (ImGui::Button("Cancel", ImVec2(90, 0))) {
+    if (ImGui::Button("Cancel", ImVec2(90, 0)) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
         g.installOpen = false;
         g.installError.clear();
     }
     ImGui::SameLine();
-    if (PrimaryButton("Continue", ImVec2(90, 0))) SubmitFolder();
+    if (PrimaryButton("Continue", ImVec2(90, 0)) || submit) SubmitFolder();
+}
 
-    ImGui::End();
+static void DrawFolderDialog() {
+    if (!g.installOpen && !g.folderBrowserOpen) return;
+    constexpr auto id = "##folder_dialog";
+    if (!ImGui::IsPopupOpen(id)) ImGui::OpenPopup(id);
+    const auto size = ImGui::GetIO().DisplaySize;
+    ImGui::SetNextWindowPos(ImVec2(size.x * 0.5f, size.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(g.folderBrowserOpen ? ImVec2(640, 480) : ImVec2(560, 0));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(20, 18));
+    if (ImGui::BeginPopupModal(id, nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove |
+                                ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
+        if (g.folderBrowserOpen) DrawFolderBrowser();
+        else DrawInstallDialog();
+        if (!g.installOpen && !g.folderBrowserOpen) ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
     ImGui::PopStyleVar();
-    ImGui::PopStyleColor();
 }
 
 // ------------------------------------------------------------------ tabs
@@ -873,7 +994,9 @@ static void DrawLaunchControls() {
     ImGui::SameLine(0, 20);
     if (ImGui::RadioButton("Steam", g.useSteam)) { g.useSteam = true; SaveConfig(); }
     if (g.useSteam) {
-        ImGui::TextColored(ui::Muted, "Launch options are managed in Steam.");
+        ImGui::PushTextWrapPos(0);
+        TextMuted("Launch options are managed in Steam.");
+        ImGui::PopTextWrapPos();
     } else {
         ImGui::SetNextItemWidth(-1);
         ImGui::InputTextWithHint("##options", "Launch options", g.launchOptions, sizeof(g.launchOptions));
@@ -883,6 +1006,7 @@ static void DrawLaunchControls() {
 }
 
 static void DrawPlayTab() {
+    const bool showCover = ImGui::GetContentRegionAvail().x > 670;
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
     ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.078f, 0.090f, 0.110f, 1.0f));
     ImGui::BeginChild("##gamecard", ImVec2(0, 180), ImGuiChildFlags_Borders,
@@ -890,9 +1014,8 @@ static void DrawPlayTab() {
 
     const ImVec2 coverPos = ImGui::GetCursorScreenPos();
     const ImVec2 coverSize(190, 180);
-    ImGui::Dummy(coverSize);
-
-    {
+    if (showCover) {
+        ImGui::Dummy(coverSize);
         ImDrawList* draw = ImGui::GetWindowDrawList();
         draw->PushClipRect(coverPos,
                            ImVec2(coverPos.x + coverSize.x, coverPos.y + coverSize.y), true);
@@ -921,12 +1044,10 @@ static void DrawPlayTab() {
                       "GARRY'S MOD");
         ImGui::PopFont();
         draw->PopClipRect();
+        ImGui::SameLine(0, 0);
     }
-
-    ImGui::SameLine(0, 0);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(20, 14));
-    ImGui::BeginChild("##gameinfo", ImVec2(0, 180), ImGuiChildFlags_None,
-                      ImGuiWindowFlags_NoScrollbar);
+    ImGui::BeginChild("##gameinfo", ImVec2(0, 0), ImGuiChildFlags_AlwaysUseWindowPadding);
     {
         ImGui::PushFont(g_fontTitle);
         ImGui::TextUnformatted("Garry's Mod");
@@ -941,20 +1062,30 @@ static void DrawPlayTab() {
             ImGui::TextColored(ui::Red, "Game folder is not set.");
         } else {
             ImGui::PushFont(g_fontMono);
-            ImGui::TextWrapped("%s", U8(g.gameRoot).c_str());
+            const auto path = U8(g.gameRoot);
+            ImGui::TextUnformatted(path.c_str());
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", path.c_str());
             ImGui::PopFont();
         }
 
         ImGui::TextColored(ui::Dim, "%s", g.useSteam ? "Steam - AppID 4000" : "Direct launch");
 
         ImGui::Dummy(ImVec2(0, 4));
-        if (PrimaryButton("Play", ImVec2(88, 30))) LaunchGame();
+        ImGui::BeginDisabled(g.installing);
+        if (PrimaryButton("Play", ImVec2(88, 30))) {
+            if (g.gameRoot.empty()) OpenInstallDialog(true);
+            else LaunchGame();
+        }
         ImGui::SameLine();
         if (ImGui::Button("Game folder", ImVec2(110, 30))) OpenPath(g.gameRoot);
         ImGui::SameLine();
-        if (ImGui::Button("Refresh", ImVec2(80, 30))) StartSearch();
+        if (ImGui::Button("Refresh", ImVec2(80, 30))) {
+            g.addonsDirty = true;
+            if (g.gameRoot.empty()) StartSearch();
+        }
         ImGui::SameLine();
         if (ImGui::Button("Set folder...", ImVec2(100, 30))) OpenInstallDialog(false);
+        ImGui::EndDisabled();
     }
     ImGui::EndChild();
     ImGui::PopStyleVar();
@@ -978,37 +1109,200 @@ static void DrawPlayTab() {
 
     BeginPanel("##content", ImVec2(0, 184));
     PanelTitle("Content");
-    KV("Workshop addons", std::to_string(g.addons.size()));
-    KV("Game folder", g.gameRoot.empty() ? "not set" : "selected");
-    KV("Disk usage", [&] {
-        std::uintmax_t total = 0;
-        for (const AddonEntry& addon : g.addons) total += addon.size;
-        return HumanSize(total);
-    }());
-    ImGui::Dummy(ImVec2(0, 2));
-    ImGui::ProgressBar(0.38f, ImVec2(-1, 4), "");
-    ImGui::TextColored(ui::Dim, "Local addons folder");
+    KV("Installed", std::to_string(g.addons.size() - g.downloaded));
+    KV("Archive size", HumanSize(g.installedBytes));
+    if (g.downloaded) {
+        const auto label = "Ready to install (" + std::to_string(g.downloaded) + ")";
+        if (PrimaryButton(label.c_str())) {
+            g.showDownloads = true;
+            g.tab = 2;
+        }
+    } else if (g.scanning) TextMuted("Checking addons...");
     EndPanel();
 }
 
-static void DrawWorkshopTab() {
-    BeginPanel("##workshop_install", ImVec2(0, 264));
+static void DrawSteamCMD(bool showSave) {
+    ImGui::TextColored(ui::Muted, "SteamCMD");
+    ImGui::BeginDisabled(g.installing || ClientBusy());
+    ImGui::SetNextItemWidth(-1);
+    ImGui::InputTextWithHint("##steamcmd", "Path to steamcmd.exe, steamcmd.sh or steamcmd",
+                             g.steamcmdInput, sizeof(g.steamcmdInput));
+    if (ImGui::Button("Find")) StartClientTask(false);
+    ImGui::SameLine();
+    if (ImGui::Button("Download SteamCMD")) StartClientTask(true);
+    if (showSave) {
+        ImGui::SameLine();
+        if (PrimaryButton("Save path")) {
+            auto path = fs::u8path(Trim(g.steamcmdInput));
+            if (gmod::steamcmd::usable(path)) {
+                g.steamcmd = path;
+                g.addonsDirty = true;
+                SaveConfig();
+                g.clientStatus = "SteamCMD path saved.";
+                g.clientError = false;
+            } else {
+                g.clientStatus = "Choose a valid SteamCMD executable.";
+                g.clientError = true;
+            }
+        }
+    }
+    ImGui::EndDisabled();
+    if (ClientBusy())
+        ImGui::TextColored(ui::Accent, "%s", g.downloadingClient ? "Downloading SteamCMD..." : "Searching...");
+    else if (!g.clientStatus.empty()) {
+        ImGui::PushTextWrapPos(0);
+        ImGui::TextColored(g.clientError ? ui::Red : ui::Green, "%s", g.clientStatus.c_str());
+        ImGui::PopTextWrapPos();
+    }
+}
+
+static void DrawAddonList() {
+    const auto installed = "Installed (" + std::to_string(g.addons.size() - g.downloaded) + ")";
+    const auto downloaded = "Ready to install (" + std::to_string(g.downloaded) + ")";
+    if (ImGui::RadioButton(installed.c_str(), !g.showDownloads)) g.showDownloads = false;
+    ImGui::SameLine();
+    if (ImGui::RadioButton(downloaded.c_str(), g.showDownloads)) g.showDownloads = true;
+    ImGui::SameLine();
+    ImGui::BeginDisabled(g.scanning || g.installing);
+    if (ImGui::Button(g.scanning ? "Scanning..." : "Refresh")) g.addonsDirty = true;
+    ImGui::EndDisabled();
+
+    const auto& root = g.gameRoot.empty() ? g.lastGameRoot : g.gameRoot;
+    if (!root.empty()) {
+        ImGui::SameLine();
+        if (ImGui::Button("Open folder")) {
+            auto dir = root / "garrysmod/addons";
+            std::error_code ec;
+            OpenPath(fs::is_directory(dir, ec) ? dir : root / "garrysmod");
+        }
+    }
+    ImGui::Separator();
+    if (g.showDownloads ? !g.downloaded : g.addons.size() == g.downloaded) {
+        if (g.scanning) TextMuted("Checking addons...");
+        else TextMuted(g.showDownloads ? "No cached downloads." : "No installed addons.");
+        return;
+    }
+    const bool compact = ImGui::GetContentRegionAvail().x < 840;
+    if (!ImGui::BeginTable("##addons", 6, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH |
+                            ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY)) return;
+    ImGui::TableSetupColumn("Addon", ImGuiTableColumnFlags_WidthStretch, 1.5f);
+    ImGui::TableSetupColumn("Source", ImGuiTableColumnFlags_WidthFixed, 115);
+    ImGui::TableSetupColumn("Workshop ID", ImGuiTableColumnFlags_WidthFixed |
+                            (compact ? ImGuiTableColumnFlags_Disabled : 0), 132);
+    ImGui::TableSetupColumn("Size", ImGuiTableColumnFlags_WidthFixed, 88);
+    ImGui::TableSetupColumn("File", ImGuiTableColumnFlags_WidthStretch |
+                            (compact ? ImGuiTableColumnFlags_Disabled : 0));
+    ImGui::TableSetupColumn("Actions", ImGuiTableColumnFlags_WidthFixed, 178);
+    ImGui::TableSetupScrollFreeze(0, 1);
+    ImGui::TableHeadersRow();
+    for (const auto& addon : g.addons) {
+        if (gmod::addons::needs_install(addon) != g.showDownloads) continue;
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        ImGui::TextUnformatted(addon.name.c_str());
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s\n%s\n%s", addon.name.c_str(),
+                                                       addon.id.c_str(), U8(addon.path).c_str());
+        ImGui::TableNextColumn();
+        ImGui::TextColored(ui::Muted, "%s", gmod::addons::label(addon.source));
+        ImGui::TableNextColumn();
+        ImGui::TextUnformatted(addon.id.empty() ? "-" : addon.id.c_str());
+        ImGui::TableNextColumn();
+        ImGui::TextUnformatted(addon.folder ? "Folder" : HumanSize(addon.size).c_str());
+        ImGui::TableNextColumn();
+        ImGui::TextColored(ui::Dim, "%s", U8(addon.path.filename()).c_str());
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", U8(addon.path).c_str());
+        ImGui::TableNextColumn();
+        ImGui::PushID(U8(addon.path).c_str());
+        ImGui::BeginDisabled(g.installing || ClientBusy() || g.searching);
+        if (gmod::addons::needs_install(addon)) {
+            ImGui::BeginDisabled(g.gameRoot.empty());
+            if (ImGui::SmallButton("Install")) {
+                g.installing = true;
+                SetStatus("Installing from disk...");
+                g.installTask.Start([root, client = g.steamcmd, entry = addon] {
+                    return gmod::workshop::install_cached(root, client, entry);
+                });
+            }
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+        } else if (!addon.id.empty() && !addon.folder) {
+            if (ImGui::SmallButton("Update")) {
+                if (addon.source == gmod::addons::Source::workshop) {
+                    pendingAction = addon;
+                    confirmUpdate = true;
+                } else StartInstall(&addon);
+            }
+            ImGui::SameLine();
+        }
+        if (ImGui::SmallButton(g.showDownloads ? "Discard" : "Remove")) {
+            pendingAction = addon;
+            confirmUpdate = false;
+        }
+        ImGui::EndDisabled();
+        ImGui::PopID();
+    }
+    ImGui::EndTable();
+}
+
+static void DrawAddonConfirmation() {
+    if (!pendingAction) return;
+    const auto& root = g.gameRoot.empty() ? g.lastGameRoot : g.gameRoot;
+    const char* title = confirmUpdate ? "Update Steam addon?" :
+        (gmod::addons::needs_install(*pendingAction) ? "Discard download?" : "Remove addon?");
+    if (!ImGui::IsPopupOpen(title)) ImGui::OpenPopup(title);
+    ImGui::SetNextWindowSize(ImVec2(480, 0), ImGuiCond_Always);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(20, 18));
+    if (ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::TextWrapped("%s", pendingAction->name.c_str());
+        if (pendingAction->source == gmod::addons::Source::vrmod) {
+            for (const auto& file : gmod::addons::vrmod_files(root))
+                ImGui::TextWrapped("%s", U8(file.lexically_relative(root)).c_str());
+        } else ImGui::TextWrapped("%s", U8(pendingAction->path).c_str());
+        if (!confirmUpdate) ImGui::TextWrapped("Move this item to .pgl-removed? You can restore it manually.");
+        if (pendingAction->source == gmod::addons::Source::workshop) {
+            ImGui::TextWrapped("This changes the downloaded file only. Steam may restore it while subscribed.");
+            if (ImGui::Button("Manage subscription"))
+                OpenUrl(("https://steamcommunity.com/sharedfiles/filedetails/?id=" + pendingAction->id).c_str());
+        }
+        ImGui::Separator();
+        if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+            pendingAction.reset();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        const char* action = confirmUpdate ? "Update" :
+            (pendingAction && gmod::addons::needs_install(*pendingAction) ? "Discard" : "Remove");
+        if (ImGui::Button(action) && pendingAction) {
+            if (confirmUpdate) StartInstall(&*pendingAction);
+            else {
+                g.installing = true;
+                SetStatus("Removing addon...");
+                g.installTask.Start([root, client = g.steamcmd, entry = *pendingAction] {
+                    return gmod::workshop::remove_addon(root, client, entry);
+                });
+            }
+            pendingAction.reset();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+    ImGui::PopStyleVar();
+}
+
+static void DrawManualInstall() {
+    BeginPanel("##workshop_install", ImVec2(0, 344));
     PanelTitle("Install from Workshop");
-    ImGui::TextColored(ui::Muted, "SteamCMD downloads the item into garrysmod/addons.");
+    ImGui::TextColored(ui::Muted, "Install into garrysmod/addons/gma, then restart the game.");
 
     ImGui::TextColored(ui::Muted, "Workshop ID or link");
     ImGui::SetNextItemWidth(-1);
-    ImGui::InputTextWithHint("##workshop_item", "123456789 or sharedfiles link",
-                            g.workshopItem, sizeof(g.workshopItem));
+    const bool submit = ImGui::InputTextWithHint("##workshop_item", "123456789 or sharedfiles link",
+                            g.workshopItem, sizeof(g.workshopItem), ImGuiInputTextFlags_EnterReturnsTrue);
 
-    ImGui::TextColored(ui::Muted, "SteamCMD path");
-    ImGui::SetNextItemWidth(-1);
-    ImGui::InputTextWithHint("##steamcmd", "C:\\SteamCMD\\steamcmd.exe or /home/user/steamcmd/steamcmd.sh",
-                            g.steamcmdInput, sizeof(g.steamcmdInput));
-
+    DrawSteamCMD(false);
     ImGui::Dummy(ImVec2(0, 2));
-    ImGui::BeginDisabled(g.installing);
-    if (PrimaryButton("Install", ImVec2(100, 0))) StartInstall();
+    ImGui::BeginDisabled(g.installing || ClientBusy());
+    if (PrimaryButton("Install", ImVec2(100, 0)) || submit) StartInstall();
     ImGui::EndDisabled();
     ImGui::SameLine();
     if (ImGui::Button("Open Workshop", ImVec2(130, 0)))
@@ -1019,77 +1313,46 @@ static void DrawWorkshopTab() {
 
     ImGui::Dummy(ImVec2(0, 10));
 
-    BeginPanel("##workshop_installed", ImVec2(0, 300));
-    PanelTitle("Installed addons");
-    if (ImGui::Button("Refresh", ImVec2(90, 0))) g.addonsDirty = true;
-    ImGui::SameLine();
-    if (ImGui::Button("Open addons folder", ImVec2(150, 0)))
-        OpenPath(g.gameRoot / "garrysmod" / "addons");
-
-    ImGui::Separator();
-
-    if (g.addons.empty()) {
-        ImGui::TextColored(ui::Dim, "No .gma addons found.");
-    } else if (ImGui::BeginTable("##addon_table", 3,
-                                ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH |
-                                    ImGuiTableFlags_SizingStretchProp)) {
-        ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch);
-        ImGui::TableSetupColumn("Size", ImGuiTableColumnFlags_WidthFixed, 90);
-        ImGui::TableSetupColumn("Path", ImGuiTableColumnFlags_WidthStretch);
-        ImGui::TableHeadersRow();
-
-        for (const AddonEntry& addon : g.addons) {
-            ImGui::TableNextRow();
-            ImGui::TableNextColumn();
-            ImGui::TextUnformatted(addon.path.filename().u8string().c_str());
-            ImGui::TableNextColumn();
-            ImGui::TextColored(ui::Muted, "%s", HumanSize(addon.size).c_str());
-            ImGui::TableNextColumn();
-            ImGui::PushFont(g_fontMono);
-            ImGui::TextColored(ui::Dim, "%s", U8(addon.path).c_str());
-            ImGui::PopFont();
-        }
-        ImGui::EndTable();
-    }
+    BeginPanel("##workshop_installed", ImVec2(0, std::max(150.0f, ImGui::GetContentRegionAvail().y)));
+    DrawAddonList();
     EndPanel();
 }
 
-static void DrawAddonsTab() {
-    BeginPanel("##addons", ImVec2(0, 420));
-    PanelTitle("Local addons");
-    ImGui::SameLine();
-    ImGui::TextColored(ui::Dim, "%zu items", g.addons.size());
-
-    if (ImGui::Button("Refresh", ImVec2(90, 0))) g.addonsDirty = true;
-    ImGui::SameLine();
-    if (ImGui::Button("Open addons folder", ImVec2(150, 0)))
-        OpenPath(g.gameRoot / "garrysmod" / "addons");
-
-    ImGui::Separator();
-
-    if (g.addons.empty()) {
-        ImGui::TextColored(ui::Dim, "No .gma addons found.");
-    } else if (ImGui::BeginTable("##addons_table", 3,
-                                ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH |
-                                    ImGuiTableFlags_SizingStretchProp)) {
-        ImGui::TableSetupColumn("Addon", ImGuiTableColumnFlags_WidthStretch);
-        ImGui::TableSetupColumn("Size", ImGuiTableColumnFlags_WidthFixed, 90);
-        ImGui::TableSetupColumn("File", ImGuiTableColumnFlags_WidthStretch);
-        ImGui::TableHeadersRow();
-
-        for (const AddonEntry& addon : g.addons) {
-            ImGui::TableNextRow();
-            ImGui::TableNextColumn();
-            ImGui::TextUnformatted(addon.path.filename().u8string().c_str());
-            ImGui::TableNextColumn();
-            ImGui::TextColored(ui::Muted, "%s", HumanSize(addon.size).c_str());
-            ImGui::TableNextColumn();
-            ImGui::PushFont(g_fontMono);
-            ImGui::TextColored(ui::Dim, "%s", U8(addon.path).c_str());
-            ImGui::PopFont();
+static void DrawWorkshopTab() {
+    if (!ImGui::BeginTabBar("##workshop_tabs")) return;
+    if (ImGui::BeginTabItem("Browse Workshop")) {
+        if (browser.failed) {
+            ImGui::TextWrapped("The embedded browser could not start. Check Qt 6 WebEngine or use Install by link.");
+            if (ImGui::Button("Retry")) browser.failed = false;
+            ImGui::SameLine();
+            if (ImGui::Button("Open Workshop in browser")) OpenUrl("https://steamcommunity.com/app/4000/workshop/");
+        } else if (g_window && !showManual && !g.installOpen && !g.folderBrowserOpen) {
+#ifdef _WIN32
+            auto parent = reinterpret_cast<std::uintptr_t>(glfwGetWin32Window(g_window));
+#else
+            auto parent = glfwGetX11Window(g_window);
+#endif
+            const auto pos = ImGui::GetCursorScreenPos();
+            auto space = ImGui::GetContentRegionAvail();
+            if (space.y > 90 && space.x > 100 && browser.start(parent)) {
+                browser.visible = true;
+                browser.position(int(pos.x), int(pos.y), int(space.x), int(space.y));
+                ImGui::TextColored(ui::Muted, "Loading Steam Workshop...");
+            }
         }
-        ImGui::EndTable();
+        ImGui::EndTabItem();
     }
+    if (ImGui::BeginTabItem("Install by link", nullptr, showManual ? ImGuiTabItemFlags_SetSelected : 0)) {
+        showManual = false;
+        DrawManualInstall();
+        ImGui::EndTabItem();
+    }
+    ImGui::EndTabBar();
+}
+
+static void DrawAddonsTab() {
+    BeginPanel("##addons", ImVec2(0, std::max(180.0f, ImGui::GetContentRegionAvail().y)));
+    DrawAddonList();
     EndPanel();
 }
 
@@ -1098,10 +1361,11 @@ static void DrawSettingsTab() {
     const float gap = 10.0f;
     const float leftWidth = (available - gap) * 0.58f;
 
-    BeginPanel("##settings_install", ImVec2(leftWidth, 274));
+    BeginPanel("##settings_install", ImVec2(leftWidth, 348));
     PanelTitle("Installation");
 
     ImGui::TextColored(ui::Muted, "Garry's Mod folder");
+    ImGui::BeginDisabled(g.installing);
     static char gamePath[1024];
     CopyToBuffer(gamePath, sizeof(gamePath), g.gameRoot.empty() ? "" : U8(g.gameRoot));
     ImGui::SetNextItemWidth(-110);
@@ -1112,22 +1376,15 @@ static void DrawSettingsTab() {
     if (ImGui::Button("Search again", ImVec2(110, 0))) StartSearch();
     ImGui::SameLine();
     if (ImGui::Button("Open game folder", ImVec2(140, 0))) OpenPath(g.gameRoot);
+    ImGui::EndDisabled();
 
     ImGui::Separator();
-    ImGui::TextColored(ui::Muted, "SteamCMD");
-    ImGui::SetNextItemWidth(-1);
-    ImGui::InputTextWithHint("##settings_steamcmd", "Path to steamcmd.exe / steamcmd.sh",
-                            g.steamcmdInput, sizeof(g.steamcmdInput));
-    if (PrimaryButton("Save settings", ImVec2(120, 0))) {
-        g.steamcmd = FromU8(Trim(g.steamcmdInput).c_str());
-        SaveConfig();
-        SetStatus("Settings saved.");
-    }
+    DrawSteamCMD(true);
     EndPanel();
 
     ImGui::SameLine(0, gap);
 
-    BeginPanel("##settings_launch", ImVec2(0, 274));
+    BeginPanel("##settings_launch", ImVec2(0, 348));
     PanelTitle("Launch");
     DrawLaunchControls();
     ImGui::Separator();
@@ -1218,7 +1475,7 @@ static void DrawSidebar() {
         ImGui::TextUnformatted("Garry's Mod");
         ImGui::TextColored(ui::Dim, "%s",
                            g.searching ? "Searching..."
-                                       : (g.gameRoot.empty() ? "Not found" : "Game folder found"));
+                                       : (g.gameRoot.empty() ? "Not found" : "Folder found"));
         ImGui::EndGroup();
     }
     ImGui::EndChild();
@@ -1230,7 +1487,7 @@ static void DrawMainContent() {
     static const char* subtitles[] = {
         "Install, launch and quick access",
         "Workshop downloads and installed content",
-        "Local files and folders",
+        "Local files, Workshop and downloaded cache",
         "Paths, launch and behavior",
         "Developers and build information",
     };
@@ -1251,7 +1508,10 @@ static void DrawMainContent() {
     ImGui::Separator();
     ImGui::Dummy(ImVec2(0, 4));
 
-    if (g.tab == 2 && g.addonsDirty) RefreshAddons();
+    static int previousTab = -1;
+    if (previousTab != g.tab && (g.tab == 1 || g.tab == 2) && !g.scanning) g.addonsDirty = true;
+    if (g.addonsDirty) RefreshAddons(true);
+    previousTab = g.tab;
 
     switch (g.tab) {
         case 0: DrawPlayTab(); break;
@@ -1310,7 +1570,7 @@ static void DrawApp() {
                       ImGuiWindowFlags_NoScrollbar);
 
     ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.055f, 0.063f, 0.075f, 1.0f));
-    ImGui::BeginChild("##sidebar", ImVec2(216, 0), ImGuiChildFlags_None,
+    ImGui::BeginChild("##sidebar", ImVec2(io.DisplaySize.x < 1000 ? 168 : 216, 0), ImGuiChildFlags_None,
                       ImGuiWindowFlags_NoScrollbar);
     DrawSidebar();
     ImGui::EndChild();
@@ -1327,34 +1587,29 @@ static void DrawApp() {
     ImGui::EndChild();
     ImGui::PopStyleVar();
 
-    if (g.installOpen || g.folderBrowserOpen) {
-        // Block and dim the launcher underneath while a dialog is open.
-        ImGui::SetNextWindowPos(ImVec2(0, 0));
-        ImGui::SetNextWindowSize(io.DisplaySize);
-        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.02f, 0.024f, 0.031f, 0.72f));
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
-        ImGui::Begin("##dim", nullptr,
-                     ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
-                         ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings |
-                         ImGuiWindowFlags_NoBringToFrontOnFocus |
-                         ImGuiWindowFlags_NoScrollbar);
-        ImGui::SetCursorPos(ImVec2(0, 0));
-        ImGui::InvisibleButton("##modal_block", io.DisplaySize);
-        ImGui::End();
-        ImGui::PopStyleVar();
-        ImGui::PopStyleColor();
-    }
-
+    DrawAddonConfirmation();
+    DrawFolderDialog();
     ImGui::End();
     ImGui::PopStyleVar();
-
-    if (g.installOpen) DrawInstallDialog();
-    if (g.folderBrowserOpen) DrawFolderBrowser();
 }
 
 // ------------------------------------------------------------------ entry point
 
+struct ConsoleLog {
+    ConsoleLog() {
+        std::fputs(gmod::workshop::serost, stderr);
+        std::fputs("\nPGL Launcher | Start\n", stderr);
+        std::fflush(stderr);
+    }
+    ~ConsoleLog() {
+        std::fputs("PGL Launcher | Exit\n\n", stderr);
+        std::fputs(gmod::workshop::serost, stderr);
+        std::fflush(stderr);
+    }
+};
+
 static int RunApp() {
+    ConsoleLog consoleLog;
     if (!glfwInit()) {
 #ifdef _WIN32
         MessageBoxW(nullptr, L"Failed to initialize GLFW.", L"PGL Launcher", MB_ICONERROR);
@@ -1364,7 +1619,14 @@ static int RunApp() {
 
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
-    g_window = glfwCreateWindow(1280, 800, "PGL Launcher", nullptr, nullptr);
+    int width = 1280, height = 800;
+    if (auto* monitor = glfwGetPrimaryMonitor()) {
+        int workWidth, workHeight;
+        glfwGetMonitorWorkarea(monitor, nullptr, nullptr, &workWidth, &workHeight);
+        width = std::clamp(workWidth - 32, 800, width);
+        height = std::clamp(workHeight - 64, 540, height);
+    }
+    g_window = glfwCreateWindow(width, height, "PGL Launcher", nullptr, nullptr);
     if (!g_window) {
         glfwTerminate();
 #ifdef _WIN32
@@ -1373,6 +1635,7 @@ static int RunApp() {
         return 1;
     }
 
+    glfwSetWindowSizeLimits(g_window, 800, 540, GLFW_DONT_CARE, GLFW_DONT_CARE);
     glfwMakeContextCurrent(g_window);
     glfwSwapInterval(1);
 
@@ -1389,17 +1652,27 @@ static int RunApp() {
     ImGui_ImplOpenGL3_Init("#version 130");
 
     LoadConfig();
-    RefreshAddons();
+    StartClientTask(false, true);
     if (g.gameRoot.empty()) StartSearch();
 
+    bool wasFocused = true;
     while (!glfwWindowShouldClose(g_window)) {
         glfwPollEvents();
+        const bool focused = glfwGetWindowAttrib(g_window, GLFW_FOCUSED) != 0;
+        if (focused && !wasFocused) g.addonsDirty = true;
+        wasFocused = focused;
         PollBackgroundWork();
+        if (glfwGetWindowAttrib(g_window, GLFW_ICONIFIED)) {
+            glfwWaitEventsTimeout(0.1);
+            continue;
+        }
 
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
+        browser.visible = false;
         DrawApp();
+        if (!browser.visible) browser.position(0, 0, 0, 0);
         ImGui::Render();
 
         int width = 0;
@@ -1426,13 +1699,72 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
 }
 #else
 int main(int argc, char** argv) {
+    if (argc > 2 && std::strcmp(argv[1], "--install-cached") == 0) {
+        LoadConfig();
+        if (g.gameRoot.empty()) {
+            std::fputs("Select the game folder in PGL first.\n", stderr);
+            return 1;
+        }
+        int errors = 0;
+        for (int i = 2; i < argc; ++i) {
+            RefreshAddons();
+            const auto id = gmod::workshop::item_id(argv[i]);
+            const auto it = std::find_if(g.addons.begin(), g.addons.end(),
+                [&](const auto& entry) { return !id.empty() && entry.id == id; });
+            if (it == g.addons.end()) {
+                std::fprintf(stderr, "Not found: %s\n", argv[i]);
+                ++errors;
+            } else if (!gmod::addons::needs_install(*it)) {
+                std::printf("Already present: %s\n", U8(it->path).c_str());
+            } else {
+                auto result = gmod::workshop::install_cached(g.gameRoot, g.steamcmd, *it);
+                if (result.status == gmod::workshop::Status::installed)
+                    std::printf("Installed %s: %s\n", it->name.c_str(), U8(result.file).c_str());
+                else {
+                    std::fprintf(stderr, "Cannot install %s. Check archive, free space and permissions.\n", id.c_str());
+                    ++errors;
+                }
+            }
+        }
+        return errors ? 1 : 0;
+    }
+    if (argc == 2 && std::strcmp(argv[1], "--remove-vrmod") == 0) {
+        LoadConfig();
+        if (g.gameRoot.empty()) {
+            std::fputs("Select the game folder in PGL first.\n", stderr);
+            return 1;
+        }
+        RefreshAddons();
+        for (const auto& entry : g.addons) {
+            if (entry.source != gmod::addons::Source::vrmod) continue;
+            auto result = gmod::workshop::remove_addon(g.gameRoot, g.steamcmd, entry);
+            if (result.status != gmod::workshop::Status::removed ||
+                !gmod::addons::vrmod_files(g.gameRoot).empty()) {
+                std::fprintf(stderr, "Could not remove all VRMod files. Check permissions. %s\n",
+                             U8(result.file).c_str());
+                return 1;
+            }
+            std::printf("VRMod modules removed. Backup: %s\n", U8(result.file).c_str());
+            return 0;
+        }
+        std::puts("No VRMod modules or settings found.");
+        return 0;
+    }
     // Проверка из AppImage без дисплея и без изменения настроек.
-    if (argc == 2 && std::strcmp(argv[1], "--check-game") == 0) {
+    const bool listAddons = argc == 2 && std::strcmp(argv[1], "--list-addons") == 0;
+    if (listAddons || (argc == 2 && std::strcmp(argv[1], "--check-game") == 0)) {
         LoadConfig();
         if (g.gameRoot.empty()) StartSearch();
         while (g.searching) {
             PollBackgroundWork(false);
             if (g.searching) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        if (listAddons) {
+            RefreshAddons();
+            for (const auto& item : g.addons)
+                std::printf("%s | %s | %s | %s\n", item.name.c_str(), item.id.c_str(),
+                            gmod::addons::label(item.source), U8(item.path).c_str());
+            return 0;
         }
         std::puts(g.gameRoot.empty() ? "Game not found" : U8(g.gameRoot).c_str());
         return g.gameRoot.empty() ? 1 : 0;
