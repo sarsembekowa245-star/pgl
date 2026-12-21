@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   linux:
     name: Linux x64
@@ -36,6 +39,14 @@ jobs:
             build/pgl_web
             build/fonts/
 
+      - name: Package Linux build
+        run: tar -czf pgl_launcher-linux-x64.tar.gz -C build pgl_launcher pgl_web fonts
+
+      - name: Upload Linux build to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload download pgl_launcher-linux-x64.tar.gz --clobber
+
   windows:
     name: Windows x64
     runs-on: windows-latest
@@ -56,3 +67,8 @@ jobs:
         with:
           name: pgl_launcher-windows-x64
           path: build/Release/pgl_launcher.exe
+
+      - name: Upload Windows build to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload download build/Release/pgl_launcher.exe --clobber
