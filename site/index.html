@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PGL Launcher — лаунчер и менеджер аддонов Garry's Mod</title>
+  <meta name="description" content="PGL Launcher для Garry's Mod: автопоиск установки, прямой запуск из выбранной папки и установка аддонов Мастерской через SteamCMD. Windows и Linux.">
+  <link rel="icon" href="assets/pgl.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">К содержимому</a>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="#top" aria-label="PGL Launcher">
+        <img class="brand-icon" src="assets/pgl.svg" width="24" height="24" alt="">
+        <span class="brand-name">PGL Launcher</span>
+        <span class="brand-version mono">0.1.0</span>
+      </a>
+
+      <nav class="nav" aria-label="Разделы">
+        <a href="#features">Возможности</a>
+        <a href="#install">Установка</a>
+        <a href="#build">Сборка</a>
+        <a href="https://github.com/sarsembekowa245-star/pgl" target="_blank" rel="noreferrer">GitHub <span aria-hidden="true">↗</span></a>
+      </nav>
+
+      <a class="btn btn-primary btn-sm" href="https://github.com/sarsembekowa245-star/pgl/releases/tag/download">Скачать</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero container" id="top">
+      <div class="hero-copy">
+        <div class="kicker mono"><span class="dot dot-green"></span> open source · windows / linux</div>
+        <h1>Лаунчер Garry's Mod<br><span class="h1-muted">без лишнего шума.</span></h1>
+        <p class="lead">
+          PGL находит установленную игру, запускает её из выбранной папки и ставит аддоны
+          Мастерской в <code>garrysmod/addons</code> через SteamCMD.
+        </p>
+        <div class="actions">
+          <a class="btn btn-primary btn-lg" href="https://github.com/sarsembekowa245-star/pgl/releases/tag/download">Скачать</a>
+          <a class="btn btn-lg" href="https://github.com/sarsembekowa245-star/pgl" target="_blank" rel="noreferrer">Исходный код</a>
+        </div>
+        <div class="hero-note mono">v0.1.0 · C++17 · Dear ImGui · SteamCMD</div>
+      </div>
+
+      <div class="hero-preview">
+        <div class="app-window" role="img" aria-label="Интерфейс PGL Launcher: главный экран Garry's Mod">
+          <div class="app-titlebar">
+            <div class="app-title-left">
+              <span class="mini-logo">pgl</span>
+              <span class="app-title">PGL Launcher</span>
+              <span class="app-version mono">0.1.0</span>
+            </div>
+            <div class="app-win-btns" aria-hidden="true"><span>–</span><span>□</span><span>×</span></div>
+          </div>
+
+          <div class="app-body">
+            <aside class="app-sidebar">
+              <div class="app-nav-label">LIBRARY</div>
+              <div class="app-nav active">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10l8-5-8-5Z"/></svg>Play
+              </div>
+              <div class="app-nav">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5l5-3 5 3-5 3-5-3Zm0 3l5 3 5-3M3 11l5 3 5-3"/></svg>Workshop
+                <span class="app-count">24</span>
+              </div>
+              <div class="app-nav">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="4.5" height="4.5"/><rect x="9" y="2.5" width="4.5" height="4.5"/><rect x="2.5" y="9" width="4.5" height="4.5"/><rect x="9" y="9" width="4.5" height="4.5"/></svg>Addons
+                <span class="app-count">5</span>
+              </div>
+              <div class="app-nav">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5h12M2 8h12M2 11h12"/><circle cx="6" cy="5" r="1.2"/><circle cx="10" cy="8" r="1.2"/><circle cx="5" cy="11" r="1.2"/></svg>Settings
+              </div>
+              <div class="app-nav">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 7v4M8 5h.01"/></svg>About
+              </div>
+
+              <div class="app-game">
+                <span class="dot dot-green"></span>
+                <div><strong>Garry's Mod</strong><span>Steam · detected</span></div>
+              </div>
+            </aside>
+
+            <div class="app-main">
+              <div class="app-page">
+                <h2>Garry's Mod</h2>
+                <p>Install, launch and quick access</p>
+              </div>
+
+              <div class="app-card">
+                <div class="app-cover"><span>pgl</span></div>
+                <div class="app-card-body">
+                  <div class="app-row"><strong>Garry's Mod</strong><span class="mini-tag ok">Installed</span></div>
+                  <div class="app-path mono">E:\SteamLibrary\...\GarrysMod</div>
+                  <div class="app-sub mono">Direct launch</div>
+                  <div class="app-actions">
+                    <span class="mini-btn primary">▶ Play</span>
+                    <span class="mini-btn">Game folder</span>
+                    <span class="mini-btn icon">↻</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="app-cols">
+                <div class="app-panel">
+                  <div class="app-panel-head"><span>Quick launch</span><span class="app-muted">Saved</span></div>
+                  <div class="app-input mono">-dxlevel 95 -console</div>
+                  <div class="app-check"><span class="app-checkbox">✓</span>Minimize on launch</div>
+                </div>
+                <div class="app-panel">
+                  <div class="app-panel-head"><span>Content</span><span class="app-muted">Open</span></div>
+                  <div class="app-kv"><span>Workshop addons</span><strong>24</strong></div>
+                  <div class="app-kv"><span>Local addons</span><strong>5</strong></div>
+                  <div class="app-kv"><span>Disk usage</span><strong>1.2 GB</strong></div>
+                  <div class="app-meter"><span></span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="platform-strip">
+      <div class="container mono">
+        <span>Windows x64</span>
+        <span>Linux x64</span>
+        <span>C++17</span>
+        <span>Dear ImGui</span>
+        <span>SteamCMD</span>
+      </div>
+    </div>
+
+    <section class="section container" id="features">
+      <div class="section-head">
+        <span class="section-index mono">01 / Возможности</span>
+        <h2>Всё, что нужно между «найти игру» и «играть».</h2>
+        <p>Без встроенного магазина и подписок. Только файлы, пути и запуск.</p>
+      </div>
+
+      <div class="feature-grid">
+        <article class="feature">
+          <svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.5-4.5M8 10.5h5M10.5 8v5"/></svg>
+          <h3>Автопоиск установки</h3>
+          <p>Сканирует Steam-библиотеки и диски в фоновом потоке. Если ничего не нашёл, предложит выбрать корень игры вручную и проверит <code>garrysmod/gameinfo.txt</code>.</p>
+        </article>
+
+        <article class="feature">
+          <svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+          <h3>Аддоны из Мастерской</h3>
+          <p>Принимает ID или ссылку на аддон, запускает SteamCMD и кладёт <code>.gma</code> в <code>garrysmod/addons</code> выбранной установки. Уже скачанное не качает повторно.</p>
+        </article>
+
+        <article class="feature">
+          <svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5L7 4.5Z"/></svg>
+          <h3>Прямой запуск</h3>
+          <p>Запускает игру из указанной папки с твоими параметрами запуска, а не ищет другую установку. Настройка «свернуть при старте» сохраняется между сессиями.</p>
+        </article>
+
+        <article class="feature">
+          <svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+          <h3>Локальные аддоны</h3>
+          <p>Показывает <code>.gma</code> и папки из <code>addons</code>, их размер и путь. Можно открыть папку и обновить список после установки.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section container" id="install">
+      <div class="section-head">
+        <span class="section-index mono">02 / Установка</span>
+        <h2>Скачать и запустить.</h2>
+        <p>Готовые сборки для Windows и Linux.</p>
+      </div>
+
+      <div class="download-grid">
+        <div class="download-box">
+          <div class="platform-row mono"><span>Windows x64</span><span class="tag ok">готово</span></div>
+          <h3>pgl_launcher.exe</h3>
+          <p>Статическая сборка MinGW-w64. Не требует DLL компилятора.</p>
+          <a class="btn btn-primary" href="https://github.com/sarsembekowa245-star/pgl/releases/tag/download">Скачать релиз</a>
+        </div>
+
+        <div class="download-box">
+          <div class="platform-row mono"><span>Linux x64</span><span class="tag ok">в релизе</span></div>
+          <h3>pgl_launcher</h3>
+          <p>Сборка из GitHub Actions. Нужны системные X11/OpenGL-библиотеки.</p>
+          <a class="btn" href="https://github.com/sarsembekowa245-star/pgl/releases/tag/download">Скачать релиз</a>
+        </div>
+      </div>
+
+      <div class="requirements">
+        <div>
+          <div class="req-title mono">Требования</div>
+          <ul>
+            <li>Установленная Garry's Mod — игра не входит в лаунчер.</li>
+            <li>SteamCMD для загрузки аддонов из Мастерской.</li>
+            <li>Windows 10/11 или Linux с X11.</li>
+          </ul>
+        </div>
+        <div class="note">
+          PGL не скачивает Garry's Mod. Он работает с той установкой, которую ты укажешь,
+          и не содержит игру.
+        </div>
+      </div>
+    </section>
+
+    <section class="section container" id="build">
+      <div class="section-head">
+        <span class="section-index mono">03 / Сборка</span>
+        <h2>Из исходников.</h2>
+        <p>CMake сам скачает GLFW и Dear ImGui через FetchContent.</p>
+      </div>
+
+      <div class="build-grid">
+        <div class="code-block">
+          <div class="code-head mono"><span>bash / powershell</span><span>CMake</span></div>
+<pre><code><span class="c"># клонировать и собрать</span>
+git clone https://github.com/sarsembekowa245-star/pgl.git
+cd pgl
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+
+<span class="c"># запустить</span>
+./build/pgl_launcher</code></pre>
+        </div>
+
+        <div class="build-notes">
+          <p><strong>Windows.</strong> MinGW-w64 (WinLibs) или Visual Studio с C++ workload.</p>
+          <p><strong>Linux.</strong> Нужны <code>libx11-dev</code>, <code>libxrandr-dev</code>, <code>libxinerama-dev</code>, <code>libxcursor-dev</code>, <code>libxi-dev</code> и <code>libgl1-mesa-dev</code>.</p>
+          <p><strong>Тесты.</strong> <code>ctest --test-dir build --output-on-failure</code></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section container" id="faq">
+      <div class="section-head">
+        <span class="section-index mono">04 / Вопросы</span>
+        <h2>Коротко.</h2>
+      </div>
+
+      <div class="faq-list">
+        <details>
+          <summary>PGL скачивает Garry's Mod?</summary>
+          <p>Нет. Лаунчер работает с уже установленной игрой, которую ты выбрал в настройках. Сама игра не входит в PGL.</p>
+        </details>
+        <details>
+          <summary>Откуда берутся аддоны?</summary>
+          <p>Из Мастерской Steam через SteamCMD. Аддон скачивается в <code>garrysmod/addons</code> выбранной установки, без подписки и автообновлений.</p>
+        </details>
+        <details>
+          <summary>Нужен ли Steam клиент?</summary>
+          <p>Для загрузки аддонов нужен SteamCMD. Запуск игры выполняется напрямую из выбранной папки; сам Garry's Mod может потребовать Steam при проверке лицензии.</p>
+        </details>
+        <details>
+          <summary>Какие платформы поддерживаются?</summary>
+          <p>Windows x64 и Linux x64. Linux-сборка собирается в GitHub Actions, Windows-сборка лежит в релизе.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="brand">
+        <img class="brand-icon" src="assets/pgl.svg" width="20" height="20" alt="">
+        <span class="brand-name">PGL Launcher</span>
+      </div>
+      <div class="footer-meta">Разработчики: @insarchik · @ZUSERTOK</div>
+      <div class="footer-links">
+        <a href="https://github.com/sarsembekowa245-star/pgl" target="_blank" rel="noreferrer">GitHub</a>
+        <a href="https://github.com/sarsembekowa245-star/pgl/releases/tag/download">Releases</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

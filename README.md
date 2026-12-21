@@ -2,7 +2,7 @@
 
 PGL — лаунчер и менеджер аддонов для Garry’s Mod под Windows и Linux. Интерфейс приложения на Dear ImGui, английский.
 
-Проект в разработке. Собираются backend `pgl_backend`, UI `pgl_launcher` и тесты. [Макет интерфейса](design/mockup.html) можно открыть в браузере.
+Проект в разработке. Собираются backend `pgl_backend`, UI `pgl_launcher` и тесты. [Сайт лаунчера](site/index.html) и [макет интерфейса](design/mockup.html) можно открыть в браузере.
 
 ## Поиск игры
 
