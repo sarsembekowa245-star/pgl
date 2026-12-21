@@ -7,6 +7,11 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 add_library(pgl_backend STATIC src/addons.cpp src/steamcmd.cpp src/workshop.cpp src/workshop_log.cpp)
 target_include_directories(pgl_backend PUBLIC src)
 target_compile_features(pgl_backend PUBLIC cxx_std_17)
+if(WIN32)
+    # Public headers include windows.h. Keep its macros out of C++ headers
+    # in the backend, launcher, web helper and tests.
+    target_compile_definitions(pgl_backend PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN)
+endif()
 if(MSVC)
     target_compile_options(pgl_backend PUBLIC /utf-8)
 endif()
@@ -105,10 +110,6 @@ endif()
 if(MINGW)
     # Portable exe without MinGW runtime DLLs.
     target_link_options(pgl_launcher PRIVATE -static)
-endif()
-
-if(MSVC)
-    target_compile_options(pgl_launcher PRIVATE /utf-8)
 endif()
 
 endif() # PGL_BUILD_UI

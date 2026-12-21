@@ -71,14 +71,27 @@ D:\Games\GMod
 
 ### Windows
 
-Подойдёт MinGW-w64 (например, WinLibs) или Visual Studio с C++ workload.
+Для первой сборки нужны Git и доступ к GitHub. Выбери один из вариантов. У каждого своя папка сборки, чтобы CMake не использовал настройки другого компилятора.
+
+**Visual Studio 2022** с компонентами «Разработка классических приложений на C++» и Windows SDK. Запусти в PowerShell из корня проекта.
 
 ```powershell
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
-cmake --build build --config Release
+cmake -S . -B build/vs -G "Visual Studio 17 2022" -A x64 -DBUILD_TESTING=ON
+cmake --build build/vs --config Release
+ctest --test-dir build/vs -C Release --output-on-failure
 ```
 
-Готовый файл: `build/pgl_launcher.exe`.
+Лаунчер появится в `build/vs/Release/pgl_launcher.exe`.
+
+**MinGW-w64 и Ninja**. Убедись, что `gcc`, `g++` и `ninja` доступны в `PATH`.
+
+```powershell
+cmake -S . -B build/mingw -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+cmake --build build/mingw
+ctest --test-dir build/mingw --output-on-failure
+```
+
+Лаунчер появится в `build/mingw/pgl_launcher.exe`.
 
 ### Linux
 

@@ -33,7 +33,9 @@ int fake_client(int argc, char** argv) {
 int main(int argc, char** argv) {
     if (argc > 1) return fake_client(argc, argv);
     auto client = fs::absolute(argv[0]);
-    auto root = fs::temp_directory_path() / ("pgl test " + std::to_string(std::random_device{}()));
+    // The launcher passes canonical paths to both the scanner and installer.
+    // TEMP may use a short Windows name or point through a directory link.
+    auto root = fs::canonical(fs::temp_directory_path()) / ("pgl test " + std::to_string(std::random_device{}()));
     CHECK(fs::create_directory(root));
     struct Cleanup {
         fs::path path;
