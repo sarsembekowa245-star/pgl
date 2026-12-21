@@ -23,7 +23,7 @@ auto result = gmod::workshop::install(game, steamcmd, item);
 | installed | Обновить список аддонов. Путь лежит в result.file |
 | already_installed | Показать существующий файл. Повторной загрузки нет |
 | invalid_item | Попросить ID или ссылку вида https://steamcommunity.com/sharedfiles/filedetails/?id=123 |
-| invalid_game | Попросить выбрать корень игры вне steamapps |
+| invalid_game | Попросить выбрать корень игры или вложенную папку garrysmod |
 | client_unavailable | Проверить путь и права запуска SteamCMD |
 | download_failed | Проверить сеть и доступность аддона для анонимной загрузки |
 | unsupported_content | Сообщить, что нужен одиночный архив GMA |

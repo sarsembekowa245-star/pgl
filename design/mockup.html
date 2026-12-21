@@ -32,7 +32,7 @@
       margin: 0;
       background: var(--bg);
       color: var(--text);
-      font: 13px/1.45 Tahoma, Verdana, "Segoe UI", sans-serif;
+      font: 14px/1.45 "Segoe UI", "Liberation Sans", Arial, sans-serif;
       -webkit-font-smoothing: antialiased;
     }
 
@@ -760,7 +760,7 @@
       border-bottom: 1px solid var(--line-soft);
     }
 
-    .about-brand .logo { width: 42px; height: 42px; font-size: 20px; }
+    .about-brand .logo { width: 84px; height: 84px; border-radius: 11px; background: #0089e0; font: 700 40px/1 "Liberation Sans", Arial, sans-serif; letter-spacing: -2px; }
     .about-brand h2 { margin: 0; font-size: 18px; letter-spacing: -.2px; }
     .about-brand p { margin: 3px 0 0; font-size: 11px; color: var(--muted); }
 
@@ -1001,7 +1001,7 @@
           <span class="dot ok" id="game-dot"></span>
           <div class="game-chip-text">
             <strong id="game-chip-title">Garry's Mod</strong>
-            <span id="game-chip-path">Steam · detected</span>
+            <span id="game-chip-path">Game folder found</span>
           </div>
         </div>
       </aside>
@@ -1039,7 +1039,7 @@
                 </div>
                 <div class="path js-game-path" title="E:\SteamLibrary\steamapps\common\GarrysMod">E:\SteamLibrary\steamapps\common\GarrysMod</div>
                 <div class="game-meta">
-                  <span>Steam · AppID 4000</span><span class="meta-sep"></span>
+                  <span id="launch-mode">Direct launch</span><span class="meta-sep"></span>
                   <span>Updated today</span><span class="meta-sep"></span>
                   <span>64-bit</span>
                 </div>
@@ -1066,7 +1066,7 @@
                 <label class="mini-label" for="launch-opts">Launch options</label>
                 <input class="input mono" id="launch-opts" value="-dxlevel 95 -console">
                 <div class="checks">
-                  <label class="check"><input type="checkbox" checked><span>Start Steam if it is not running</span></label>
+                  <label class="check"><input type="checkbox" class="js-use-steam"><span>Launch through Steam</span></label>
                   <label class="check"><input type="checkbox" checked><span>Minimize launcher when the game starts</span></label>
                 </div>
               </div>
@@ -1323,7 +1323,7 @@
 
                 <div class="setting-block">
                   <div class="setting-label">Steam</div>
-                  <div class="setting-desc">Steam client used to launch the game.</div>
+                  <div class="setting-desc">Optional client for Steam launch mode.</div>
                   <div class="input-row">
                     <input class="input mono" value="C:\Program Files (x86)\Steam" readonly>
                     <button class="btn">Browse…</button>
@@ -1346,7 +1346,7 @@
                 <label class="mini-label" for="launch-opts-2">Launch options</label>
                 <input class="input mono" id="launch-opts-2" value="-dxlevel 95 -console">
 
-                <label class="check"><input type="checkbox" checked><span>Start Steam if it is not running</span></label>
+                <label class="check"><input type="checkbox" class="js-use-steam"><span>Launch through Steam</span></label>
                 <label class="check"><input type="checkbox" checked><span>Minimize launcher when the game starts</span></label>
                 <label class="check"><input type="checkbox"><span>Check for addon updates on launch</span></label>
 
@@ -1364,7 +1364,7 @@
           <section class="screen" id="screen-about">
             <div class="panel about-card">
               <div class="about-brand">
-                <div class="logo">P</div>
+                <div class="logo">pgl</div>
                 <div>
                   <h2>PGL Launcher</h2>
                   <p>Version 0.1.0 · Garry's Mod launcher and addon manager</p>
@@ -1390,7 +1390,7 @@
                 </div>
               </div>
 
-              <p class="about-note">Unofficial launcher. Garry's Mod and Steam Workshop downloads require a legitimate copy of the game and the Steam client.</p>
+              <p class="about-note">Unofficial launcher. Individual game builds may require Steam.</p>
             </div>
           </section>
         </div>
@@ -1400,10 +1400,10 @@
 
   <!-- ------------------------------------------------------------ install dialog -->
   <div class="overlay" id="install-overlay" hidden>
-    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="install-title">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="folder-title">
       <div class="dialog-head">
         <div>
-          <h2 id="install-title">Select Garry's Mod folder</h2>
+          <h2 id="folder-title">Select Garry's Mod folder</h2>
           <p>We couldn't find the game automatically.</p>
         </div>
         <button class="btn icon-only ghost" onclick="closeInstallDialog()" aria-label="Close">
@@ -1417,11 +1417,11 @@
           <input class="input mono" id="game-folder" placeholder="E:\SteamLibrary\steamapps\common\GarrysMod">
           <button class="btn" onclick="pickFolder()">Browse…</button>
         </div>
-        <p class="help">Choose the folder that contains <code>garrysmod</code>.</p>
+        <p class="help">Preview only. Enter a path ending in <code>GarrysMod</code> or <code>GarrysMod/garrysmod</code>.</p>
 
         <div class="error-box" id="install-error" hidden>
           <svg class="icon"><use href="#i-alert"/></svg>
-          <span>This folder doesn't contain <code>garrysmod</code>. Choose another folder.</span>
+          <span>Enter a path to <code>GarrysMod</code> or its <code>garrysmod</code> folder.</span>
         </div>
       </div>
 
@@ -1452,6 +1452,14 @@
 
     let gameFound = true;
 
+    document.querySelectorAll(".js-use-steam").forEach(box => {
+      box.addEventListener("change", () => {
+        document.querySelectorAll(".js-use-steam").forEach(other => other.checked = box.checked);
+        document.getElementById("launch-mode").textContent = box.checked ? "Steam · AppID 4000" : "Direct launch";
+        document.querySelectorAll("#launch-opts, #launch-opts-2").forEach(input => input.disabled = box.checked);
+      });
+    });
+
     document.querySelectorAll('.nav-item').forEach(item => {
       item.addEventListener('click', () => {
         document.querySelectorAll('.nav-item').forEach(i => i.classList.toggle('active', i === item));
@@ -1465,7 +1473,7 @@
     function setGameStatus(found) {
       document.getElementById('game-dot').className = 'dot ' + (found ? 'ok' : 'bad');
       document.getElementById('game-chip-title').textContent = found ? "Garry's Mod" : 'Game not found';
-      document.getElementById('game-chip-path').textContent = found ? 'Steam · detected' : 'Select game folder';
+      document.getElementById('game-chip-path').textContent = found ? 'Game folder found' : 'Select game folder';
 
       const tag = document.getElementById('game-tag');
       tag.className = 'tag ' + (found ? 'ok' : 'bad');
@@ -1505,8 +1513,8 @@
     function submitFolder() {
       const input = document.getElementById('game-folder');
       const raw = input.value.trim();
-      const normalized = raw.replace(/\//g, '\\').replace(/\\+$/, '');
-      const valid = /(^|\\)(GarrysMod|garrysmod)$/i.test(normalized);
+      const normalized = raw.replace(/[\\/]+$/, '');
+      const valid = /(^|[\\/])garrysmod$/i.test(normalized);
 
       if (!valid) {
         document.getElementById('install-error').hidden = false;
@@ -1514,11 +1522,15 @@
         return;
       }
 
-      // The backend expects the game root (the folder that contains garrysmod).
-      const finalPath = normalized;
+      // The mockup only sees the entered text, not the local filesystem.
+      const finalPath = normalized.replace(/(^|[\\/])(garrysmod)[\\/]garrysmod$/i, '$1$2');
 
       gameFound = true;
-      document.querySelectorAll('.js-game-path').forEach(el => { el.textContent = finalPath; });
+      document.querySelectorAll('.js-game-path').forEach(el => {
+        if (el.tagName === 'INPUT') el.value = finalPath;
+        else el.textContent = finalPath;
+        el.title = finalPath;
+      });
       document.getElementById('install-overlay').hidden = true;
       document.getElementById('no-game-banner').hidden = true;
       setGameStatus(true);

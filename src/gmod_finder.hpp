@@ -65,7 +65,6 @@ inline std::optional<std::filesystem::path> scan(
         const auto& path = it->path();
         const auto name = path.filename();
         if (name.native().front() == '.' || name == "node_modules") continue;
-        if (detail::named(name, "steamapps")) continue;
         if (depth == 1 && !detail::named(name, "garrysmod")) continue;
 #ifdef _WIN32
         if (name == L"Windows" || name == L"AppData" || name == L"ProgramData") continue;
@@ -81,43 +80,46 @@ inline std::optional<std::filesystem::path> scan(
     return std::nullopt;
 }
 
-inline std::optional<fs::path> outside_steam(const fs::path& root) {
+inline std::optional<fs::path> resolve_folder(const fs::path& root) {
     if (root.empty()) return std::nullopt;
     std::error_code ec;
     const auto resolved = std::filesystem::canonical(root, ec);
     if (ec) return std::nullopt;
-    for (const auto& part : resolved)
-        if (detail::named(part, "steamapps")) return std::nullopt;
     return resolved;
 }
 } // namespace detail
 
 inline std::optional<std::filesystem::path> find_in_folder(
     const std::filesystem::path& root, int depth = 4) {
-    const auto path = detail::outside_steam(root);
+    const auto path = detail::resolve_folder(root);
     return path ? detail::scan(*path, depth) : std::nullopt;
 }
 
-// При ручном выборе имя папки не важно. Проверяем только саму выбранную папку.
+// Обе папки приводим к корню, чтобы не добавлять garrysmod дважды.
 inline std::optional<std::filesystem::path> validate_selection(
     const std::filesystem::path& folder) {
-    const auto path = detail::outside_steam(folder);
+    const auto path = detail::resolve_folder(folder);
     if (path && detail::is_game(*path)) return path;
+    if (path && detail::named(*path, "garrysmod") && detail::is_game(path->parent_path()))
+        return path->parent_path();
     return std::nullopt;
 }
-
-// TODO для интерфейса
-// 1. При запуске вызови gmod::find_installation() в фоновом потоке.
-//    Если папка GarrysMod найдена, используй полученный путь без диалога.
-// 2. Если вернулся std::nullopt, покажи «Игра не найдена. Укажите папку игры»
-//    и открой диалог выбора папки. Нужен корень игры, внутри которого лежит garrysmod.
-// 3. Передай выбранный путь в gmod::validate_selection(folder). Если вернулся
-//    std::nullopt, предложи выбрать другую папку. При отмене закрой диалог.
 
 // Возвращает корень GarrysMod или std::nullopt. Явный путь ограничивает поиск.
 inline std::optional<std::filesystem::path> find_installation(
     const std::filesystem::path& search_root = {}) {
     if (!search_root.empty()) return find_in_folder(search_root);
+#ifndef _WIN32
+    // Эти библиотеки скрыты от обычного обхода или лежат глубже четырёх уровней.
+    if (const char* home = std::getenv("HOME"); home && *home) {
+        for (auto steam : {".local/share/Steam", ".steam/steam", ".steam/root",
+                           ".var/app/com.valvesoftware.Steam/.local/share/Steam",
+                           "snap/steam/common/.local/share/Steam"}) {
+            auto game = std::filesystem::path(home) / steam / "steamapps/common/GarrysMod";
+            if (auto found = validate_selection(game)) return found;
+        }
+    }
+#endif
     for (const auto& root : detail::search_roots())
         if (auto game = find_in_folder(root)) return game;
     return std::nullopt;

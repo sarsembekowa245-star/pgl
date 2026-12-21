@@ -13,6 +13,8 @@ endif()
 
 # ------------------------------------------------------------------ desktop UI
 
+option(PGL_BUILD_UI "Build the desktop launcher" ON)
+if(PGL_BUILD_UI)
 include(FetchContent)
 
 set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
@@ -60,6 +62,12 @@ target_link_libraries(pgl_launcher PRIVATE
     OpenGL::GL
     Threads::Threads)
 
+if(UNIX)
+    add_custom_command(TARGET pgl_launcher POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts" "$<TARGET_FILE_DIR:pgl_launcher>/fonts")
+endif()
+
 if(WIN32)
     target_link_libraries(pgl_launcher PRIVATE shell32)
 endif()
@@ -73,6 +81,8 @@ if(MSVC)
     target_compile_options(pgl_launcher PRIVATE /utf-8)
 endif()
 
+endif() # PGL_BUILD_UI
+
 # ------------------------------------------------------------------ tests
 
 include(CTest)
@@ -80,4 +90,9 @@ if(BUILD_TESTING)
     add_executable(workshop_test tests/workshop_test.cpp)
     target_link_libraries(workshop_test PRIVATE pgl_backend)
     add_test(NAME workshop COMMAND workshop_test)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        add_executable(game_launch_test tests/game_launch_test.cpp)
+        target_link_libraries(game_launch_test PRIVATE pgl_backend)
+        add_test(NAME game_launch COMMAND game_launch_test)
+    endif()
 endif()

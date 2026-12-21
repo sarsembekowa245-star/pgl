@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -35,6 +36,7 @@
 #include "imgui_impl_opengl3.h"
 
 #include "gmod_finder.hpp"
+#include "game_launch.hpp"
 #include "workshop.hpp"
 
 namespace fs = std::filesystem;
@@ -145,7 +147,10 @@ struct AppState {
     char steamcmdInput[1024] = {};
 
     char launchOptions[256] = "-dxlevel 95 -console";
-    bool startSteam = true;
+    bool useSteam = false;
+#ifndef _WIN32
+    pid_t gamePid = -1;
+#endif
     bool minimizeOnLaunch = true;
 
     std::vector<AddonEntry> addons;
@@ -159,6 +164,7 @@ static ImFont* g_font = nullptr;
 static ImFont* g_fontBold = nullptr;
 static ImFont* g_fontSmall = nullptr;
 static ImFont* g_fontMono = nullptr;
+static ImFont* g_logoFont = nullptr;
 static ImFont* g_fontTitle = nullptr;
 
 // ------------------------------------------------------------------ helpers
@@ -221,6 +227,9 @@ static void SaveConfig() {
 
     std::ofstream out(path, std::ios::binary | std::ios::trunc);
     if (!out) return;
+    out << "useSteam=" << g.useSteam << "\n"
+        << "minimize=" << g.minimizeOnLaunch << "\n"
+        << "options=" << g.launchOptions << "\n";
     out << "game=" << U8(g.gameRoot) << "\n";
     out << "steamcmd=" << U8(g.steamcmd) << "\n";
 }
@@ -246,7 +255,10 @@ static void LoadConfig() {
         if (eq == std::string::npos) continue;
         const std::string key = line.substr(0, eq);
         const std::string value = line.substr(eq + 1);
-        if (key == "game") {
+        if (key == "useSteam") g.useSteam = value == "1";
+        else if (key == "minimize") g.minimizeOnLaunch = value == "1";
+        else if (key == "options") CopyToBuffer(g.launchOptions, sizeof(g.launchOptions), value);
+        else if (key == "game") {
             g.gameRoot = fs::u8path(value);
         } else if (key == "steamcmd") {
             g.steamcmd = fs::u8path(value);
@@ -288,8 +300,25 @@ static void LaunchGame() {
         SetStatus("Select the Garry's Mod folder first.", true);
         return;
     }
-    OpenUrl("steam://rungameid/4000");
-    SetStatus("Starting Garry's Mod through Steam...");
+    SaveConfig();
+    if (g.useSteam) {
+        OpenUrl("steam://rungameid/4000");
+        SetStatus("Launch request sent to Steam.");
+    } else {
+#ifndef _WIN32
+        if (g.gamePid > 0) {
+            SetStatus("The game process is already running.", true);
+            return;
+        }
+#endif
+        const auto result = gmod::launch::direct(g.gameRoot, g.launchOptions);
+        SetStatus(result.message, !result.ok);
+        if (!result.ok) return;
+#ifndef _WIN32
+        g.gamePid = result.pid;
+#endif
+    }
+    if (g.minimizeOnLaunch) glfwIconifyWindow(g_window);
 }
 
 // ------------------------------------------------------------------ work
@@ -343,7 +372,7 @@ static void SubmitFolder() {
     const fs::path folder = FromU8(raw.c_str());
     auto valid = gmod::validate_selection(folder);
     if (!valid) {
-        g.installError = "This folder doesn't contain garrysmod. Choose another folder.";
+        g.installError = "Missing garrysmod/gameinfo.txt. Choose the game folder or its garrysmod subfolder.";
         return;
     }
 
@@ -404,7 +433,19 @@ static void StartInstall() {
     });
 }
 
-static void PollBackgroundWork() {
+static void PollBackgroundWork(bool saveSearch = true) {
+#ifndef _WIN32
+    if (g.gamePid > 0) {
+        int status = 0;
+        const auto done = waitpid(g.gamePid, &status, WNOHANG);
+        if (done == g.gamePid || (done < 0 && errno == ECHILD)) {
+            g.gamePid = -1;
+            const bool failed = !WIFEXITED(status) || WEXITSTATUS(status) != 0;
+            if (g.minimizeOnLaunch && g_window) glfwRestoreWindow(g_window);
+            SetStatus(failed ? "Game process failed. Check the game files or try Steam." : "Game process exited.", failed);
+        }
+    }
+#endif
     if (g.searching) {
         std::optional<fs::path> result;
         if (g.searchTask.Poll(result)) {
@@ -413,7 +454,7 @@ static void PollBackgroundWork() {
                 g.gameRoot = *result;
                 g.addonsDirty = true;
                 SetStatus("Garry's Mod found: " + U8(g.gameRoot));
-                SaveConfig();
+                if (saveSearch) SaveConfig();
             } else if (g.gameRoot.empty()) {
                 SetStatus("Game not found. Select your game folder.", true);
                 OpenInstallDialog(true);
@@ -459,29 +500,32 @@ static void PollBackgroundWork() {
 
 // ------------------------------------------------------------------ fonts and style
 
-static ImFont* AddFont(ImGuiIO& io, const char* path, float size) {
-    if (!fs::exists(path)) return nullptr;
-    return io.Fonts->AddFontFromFileTTF(path, size, nullptr, io.Fonts->GetGlyphRangesCyrillic());
-}
-
 static void LoadFonts() {
     ImGuiIO& io = ImGui::GetIO();
-
 #ifdef _WIN32
-    const char* regular = "C:/Windows/Fonts/tahoma.ttf";
-    const char* bold = "C:/Windows/Fonts/tahomabd.ttf";
-    const char* mono = "C:/Windows/Fonts/consola.ttf";
+    const fs::path regular = "C:/Windows/Fonts/segoeui.ttf";
+    const fs::path bold = "C:/Windows/Fonts/seguisb.ttf";
+    const fs::path mono = "C:/Windows/Fonts/consola.ttf";
 #else
-    const char* regular = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
-    const char* bold = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
-    const char* mono = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf";
+    std::error_code ec;
+    auto fonts = fs::read_symlink("/proc/self/exe", ec).parent_path() / "fonts";
+    if (const char* bundled = std::getenv("PGL_FONT_DIR")) fonts = bundled;
+    if (!fs::exists(fonts / "LiberationSans-Regular.ttf")) fonts = "assets/fonts";
+    const auto regular = fonts / "LiberationSans-Regular.ttf";
+    const auto bold = fonts / "LiberationSans-Bold.ttf";
+    const auto mono = regular;
 #endif
-
-    g_font = AddFont(io, regular, 16.0f);
-    g_fontBold = AddFont(io, bold, 16.0f);
-    g_fontSmall = AddFont(io, regular, 13.0f);
-    g_fontMono = AddFont(io, mono, 14.0f);
-    g_fontTitle = AddFont(io, bold, 21.0f);
+    auto load = [&](const fs::path& path, float size) -> ImFont* {
+        if (!fs::is_regular_file(path)) return nullptr;
+        return io.Fonts->AddFontFromFileTTF(path.u8string().c_str(), size, nullptr,
+                                            io.Fonts->GetGlyphRangesCyrillic());
+    };
+    g_font = load(regular, 18);
+    g_fontBold = load(bold, 18);
+    g_fontSmall = load(regular, 15);
+    g_fontMono = load(mono, 16);
+    g_fontTitle = load(bold, 25);
+    g_logoFont = load(bold, 48);
 
     ImFont* fallback = nullptr;
     const auto resolve = [&](ImFont*& font) {
@@ -494,6 +538,8 @@ static void LoadFonts() {
     resolve(g_fontSmall);
     resolve(g_fontMono);
     resolve(g_fontTitle);
+    resolve(g_logoFont);
+    io.FontDefault = g_font;
 }
 
 static void SetupStyle() {
@@ -775,8 +821,8 @@ static void DrawInstallDialog() {
 
     ImGui::PushTextWrapPos(0.0f);
     ImGui::TextColored(ui::Muted,
-                       "We couldn't find the game automatically. Choose the game root folder - "
-                       "the one that contains garrysmod.");
+                       "Choose the game root folder or "
+                       "its garrysmod subfolder.");
     ImGui::PopTextWrapPos();
 
     ImGui::Separator();
@@ -792,7 +838,7 @@ static void DrawInstallDialog() {
     ImGui::SameLine();
     if (ImGui::Button("Browse...", ImVec2(100, 0))) OpenFolderBrowser();
 
-    ImGui::TextColored(ui::Dim, "The selected folder must contain garrysmod/gameinfo.txt.");
+    ImGui::TextColored(ui::Dim, "Looking for garrysmod/gameinfo.txt or gameinfo.txt inside garrysmod.");
 
     if (!g.installError.empty()) {
         ImGui::Spacing();
@@ -822,14 +868,28 @@ static void DrawInstallDialog() {
 
 // ------------------------------------------------------------------ tabs
 
+static void DrawLaunchControls() {
+    if (ImGui::RadioButton("Direct", !g.useSteam)) { g.useSteam = false; SaveConfig(); }
+    ImGui::SameLine(0, 20);
+    if (ImGui::RadioButton("Steam", g.useSteam)) { g.useSteam = true; SaveConfig(); }
+    if (g.useSteam) {
+        ImGui::TextColored(ui::Muted, "Launch options are managed in Steam.");
+    } else {
+        ImGui::SetNextItemWidth(-1);
+        ImGui::InputTextWithHint("##options", "Launch options", g.launchOptions, sizeof(g.launchOptions));
+        if (ImGui::IsItemDeactivatedAfterEdit()) SaveConfig();
+    }
+    if (ImGui::Checkbox("Minimize on launch", &g.minimizeOnLaunch)) SaveConfig();
+}
+
 static void DrawPlayTab() {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
     ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.078f, 0.090f, 0.110f, 1.0f));
-    ImGui::BeginChild("##gamecard", ImVec2(0, 150), ImGuiChildFlags_Borders,
+    ImGui::BeginChild("##gamecard", ImVec2(0, 180), ImGuiChildFlags_Borders,
                       ImGuiWindowFlags_NoScrollbar);
 
     const ImVec2 coverPos = ImGui::GetCursorScreenPos();
-    const ImVec2 coverSize(190, 150);
+    const ImVec2 coverSize(190, 180);
     ImGui::Dummy(coverSize);
 
     {
@@ -865,7 +925,7 @@ static void DrawPlayTab() {
 
     ImGui::SameLine(0, 0);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(20, 14));
-    ImGui::BeginChild("##gameinfo", ImVec2(0, 150), ImGuiChildFlags_None,
+    ImGui::BeginChild("##gameinfo", ImVec2(0, 180), ImGuiChildFlags_None,
                       ImGuiWindowFlags_NoScrollbar);
     {
         ImGui::PushFont(g_fontTitle);
@@ -885,7 +945,7 @@ static void DrawPlayTab() {
             ImGui::PopFont();
         }
 
-        ImGui::TextColored(ui::Dim, "Steam - AppID 4000");
+        ImGui::TextColored(ui::Dim, "%s", g.useSteam ? "Steam - AppID 4000" : "Direct launch");
 
         ImGui::Dummy(ImVec2(0, 4));
         if (PrimaryButton("Play", ImVec2(88, 30))) LaunchGame();
@@ -911,11 +971,7 @@ static void DrawPlayTab() {
 
     BeginPanel("##quick", ImVec2(leftWidth, 184));
     PanelTitle("Quick launch");
-    ImGui::TextColored(ui::Muted, "Launch options");
-    ImGui::SetNextItemWidth(-1);
-    ImGui::InputText("##launch_options", g.launchOptions, sizeof(g.launchOptions));
-    ImGui::Checkbox("Start Steam if it is not running", &g.startSteam);
-    ImGui::Checkbox("Minimize launcher when the game starts", &g.minimizeOnLaunch);
+    DrawLaunchControls();
     EndPanel();
 
     ImGui::SameLine(0, gap);
@@ -1042,7 +1098,7 @@ static void DrawSettingsTab() {
     const float gap = 10.0f;
     const float leftWidth = (available - gap) * 0.58f;
 
-    BeginPanel("##settings_install", ImVec2(leftWidth, 250));
+    BeginPanel("##settings_install", ImVec2(leftWidth, 274));
     PanelTitle("Installation");
 
     ImGui::TextColored(ui::Muted, "Garry's Mod folder");
@@ -1071,13 +1127,9 @@ static void DrawSettingsTab() {
 
     ImGui::SameLine(0, gap);
 
-    BeginPanel("##settings_launch", ImVec2(0, 250));
+    BeginPanel("##settings_launch", ImVec2(0, 274));
     PanelTitle("Launch");
-    ImGui::TextColored(ui::Muted, "Launch options");
-    ImGui::SetNextItemWidth(-1);
-    ImGui::InputText("##settings_options", g.launchOptions, sizeof(g.launchOptions));
-    ImGui::Checkbox("Start Steam if it is not running", &g.startSteam);
-    ImGui::Checkbox("Minimize launcher when the game starts", &g.minimizeOnLaunch);
+    DrawLaunchControls();
     ImGui::Separator();
     ImGui::TextColored(ui::Dim, "Platform");
     ImGui::TextUnformatted(
@@ -1091,11 +1143,25 @@ static void DrawSettingsTab() {
 }
 
 static void DrawAboutTab() {
-    BeginPanel("##about", ImVec2(0, 350));
+    BeginPanel("##about", ImVec2(0, 414));
+    const auto pos = ImGui::GetCursorScreenPos();
+    constexpr float side = 96;
+    auto* draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(pos, ImVec2(pos.x + side, pos.y + side), IM_COL32(0, 137, 224, 255), 12);
+    ImGui::PushFont(g_logoFont);
+    const auto size = ImGui::CalcTextSize("pgl");
+    draw->AddText(ImVec2(pos.x + (side - size.x) / 2, pos.y + (side - size.y) / 2 - 2),
+                  IM_COL32_WHITE, "pgl");
+    ImGui::PopFont();
+    ImGui::Dummy(ImVec2(side, side));
+    ImGui::SameLine(0, 20);
+    ImGui::BeginGroup();
+    ImGui::Dummy(ImVec2(0, 10));
     ImGui::PushFont(g_fontTitle);
     ImGui::TextUnformatted("PGL Launcher");
     ImGui::PopFont();
-    ImGui::TextColored(ui::Muted, "Version 0.1.0 - Garry's Mod launcher and addon manager");
+    ImGui::TextColored(ui::Muted, "Version 0.1.0  /  Garry's Mod launcher and addon manager");
+    ImGui::EndGroup();
     ImGui::Separator();
 
     ImGui::TextColored(ui::Dim, "DEVELOPERS");
@@ -1116,9 +1182,7 @@ static void DrawAboutTab() {
         OpenUrl("https://github.com/sarsembekowa245-star/pgl");
 
     ImGui::Dummy(ImVec2(0, 8));
-    ImGui::TextColored(ui::Dim,
-                       "Unofficial launcher. Garry's Mod and Workshop downloads require "
-                       "a legitimate game copy and Steam.");
+    ImGui::TextColored(ui::Dim, "Unofficial launcher. Individual game builds may require Steam.");
     EndPanel();
 }
 
@@ -1138,10 +1202,10 @@ static void DrawSidebar() {
     NavItem("About", 4, 4);
 
     const float remaining = ImGui::GetContentRegionAvail().y;
-    if (remaining > 64.0f) ImGui::Dummy(ImVec2(0, remaining - 58.0f));
+    if (remaining > 78.0f) ImGui::Dummy(ImVec2(0, remaining - 78.0f));
 
     ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.067f, 0.078f, 0.102f, 1.0f));
-    ImGui::BeginChild("##game_chip", ImVec2(0, 48), ImGuiChildFlags_Borders,
+    ImGui::BeginChild("##game_chip", ImVec2(0, 68), ImGuiChildFlags_Borders,
                       ImGuiWindowFlags_NoScrollbar);
     {
         const ImVec2 pos = ImGui::GetCursorScreenPos();
@@ -1154,7 +1218,7 @@ static void DrawSidebar() {
         ImGui::TextUnformatted("Garry's Mod");
         ImGui::TextColored(ui::Dim, "%s",
                            g.searching ? "Searching..."
-                                       : (g.gameRoot.empty() ? "Not found" : "Steam - detected"));
+                                       : (g.gameRoot.empty() ? "Not found" : "Game folder found"));
         ImGui::EndGroup();
     }
     ImGui::EndChild();
@@ -1326,7 +1390,7 @@ static int RunApp() {
 
     LoadConfig();
     RefreshAddons();
-    StartSearch();
+    if (g.gameRoot.empty()) StartSearch();
 
     while (!glfwWindowShouldClose(g_window)) {
         glfwPollEvents();
@@ -1361,7 +1425,18 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
     return RunApp();
 }
 #else
-int main(int, char**) {
+int main(int argc, char** argv) {
+    // Проверка из AppImage без дисплея и без изменения настроек.
+    if (argc == 2 && std::strcmp(argv[1], "--check-game") == 0) {
+        LoadConfig();
+        if (g.gameRoot.empty()) StartSearch();
+        while (g.searching) {
+            PollBackgroundWork(false);
+            if (g.searching) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        std::puts(g.gameRoot.empty() ? "Game not found" : U8(g.gameRoot).c_str());
+        return g.gameRoot.empty() ? 1 : 0;
+    }
     return RunApp();
 }
 #endif

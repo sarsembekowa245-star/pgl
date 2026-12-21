@@ -31,7 +31,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: pgl_launcher-linux-x64
-          path: build/pgl_launcher
+          path: |
+            build/pgl_launcher
+            build/fonts/
 
   windows:
     name: Windows x64

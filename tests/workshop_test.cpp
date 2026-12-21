@@ -1,3 +1,4 @@
+#include "gmod_finder.hpp"
 #include "workshop.hpp"
 #include "serost.hpp"
 #include <cstdlib>
@@ -43,6 +44,18 @@ int main(int argc, char** argv) {
 #else
     CHECK(setenv("XDG_STATE_HOME", root.c_str(), 1) == 0);
 #endif
+    const auto game = root / ".local/share/Steam/steamapps/common/GarrysMod";
+    fs::create_directories(game / "garrysmod");
+    CHECK(!gmod::validate_selection(game));
+    std::ofstream(game / "garrysmod/gameinfo.txt") << "test";
+    CHECK(gmod::validate_selection(game) == fs::canonical(game));
+    CHECK(gmod::validate_selection(game / "garrysmod") == fs::canonical(game));
+    CHECK(gmod::find_in_folder(root / ".local/share/Steam") == fs::canonical(game));
+#ifndef _WIN32
+    CHECK(setenv("HOME", root.c_str(), 1) == 0);
+    CHECK(gmod::find_installation() == fs::canonical(game));
+#endif
+    fs::remove_all(root / ".local");
     CHECK(install(root, client, "1").status == Status::invalid_game);
     fs::create_directory(root / "garrysmod");
     std::ofstream(root / "garrysmod/gameinfo.txt") << "test";
