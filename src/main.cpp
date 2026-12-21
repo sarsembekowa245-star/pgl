@@ -162,7 +162,6 @@ struct AppState {
     bool clientError = false;
 
     char launchOptions[256] = "-dxlevel 95 -console";
-    bool useSteam = false;
 #ifndef _WIN32
     pid_t gamePid = -1;
 #endif
@@ -254,8 +253,7 @@ static void SaveConfig() {
 
     std::ofstream out(path, std::ios::binary | std::ios::trunc);
     if (!out) return;
-    out << "useSteam=" << g.useSteam << "\n"
-        << "minimize=" << g.minimizeOnLaunch << "\n"
+    out << "minimize=" << g.minimizeOnLaunch << "\n"
         << "options=" << g.launchOptions << "\n";
     out << "game=" << U8(g.gameRoot.empty() ? g.lastGameRoot : g.gameRoot) << "\n";
     out << "steamcmd=" << U8(g.steamcmd) << "\n";
@@ -282,8 +280,7 @@ static void LoadConfig() {
         if (eq == std::string::npos) continue;
         const std::string key = line.substr(0, eq);
         const std::string value = line.substr(eq + 1);
-        if (key == "useSteam") g.useSteam = value == "1";
-        else if (key == "minimize") g.minimizeOnLaunch = value == "1";
+        if (key == "minimize") g.minimizeOnLaunch = value == "1";
         else if (key == "options") CopyToBuffer(g.launchOptions, sizeof(g.launchOptions), value);
         else if (key == "game") {
             g.gameRoot = fs::u8path(value);
@@ -335,23 +332,18 @@ static void LaunchGame() {
         return;
     }
     SaveConfig();
-    if (g.useSteam) {
-        if (!OpenUrl("steam://rungameid/4000")) return;
-        SetStatus("Launch request sent to Steam.");
-    } else {
 #ifndef _WIN32
-        if (g.gamePid > 0) {
-            SetStatus("The game process is already running.", true);
-            return;
-        }
-#endif
-        const auto result = gmod::launch::direct(g.gameRoot, g.launchOptions);
-        SetStatus(result.message, !result.ok);
-        if (!result.ok) return;
-#ifndef _WIN32
-        g.gamePid = result.pid;
-#endif
+    if (g.gamePid > 0) {
+        SetStatus("The game process is already running.", true);
+        return;
     }
+#endif
+    const auto result = gmod::launch::direct(g.gameRoot, g.launchOptions);
+    SetStatus(result.message, !result.ok);
+    if (!result.ok) return;
+#ifndef _WIN32
+    g.gamePid = result.pid;
+#endif
     if (g.minimizeOnLaunch) glfwIconifyWindow(g_window);
 }
 
@@ -988,18 +980,9 @@ static void DrawFolderDialog() {
 // ------------------------------------------------------------------ tabs
 
 static void DrawLaunchControls() {
-    if (ImGui::RadioButton("Direct", !g.useSteam)) { g.useSteam = false; SaveConfig(); }
-    ImGui::SameLine(0, 20);
-    if (ImGui::RadioButton("Steam", g.useSteam)) { g.useSteam = true; SaveConfig(); }
-    if (g.useSteam) {
-        ImGui::PushTextWrapPos(0);
-        TextMuted("Launch options are managed in Steam.");
-        ImGui::PopTextWrapPos();
-    } else {
-        ImGui::SetNextItemWidth(-1);
-        ImGui::InputTextWithHint("##options", "Launch options", g.launchOptions, sizeof(g.launchOptions));
-        if (ImGui::IsItemDeactivatedAfterEdit()) SaveConfig();
-    }
+    ImGui::SetNextItemWidth(-1);
+    ImGui::InputTextWithHint("##options", "Launch options", g.launchOptions, sizeof(g.launchOptions));
+    if (ImGui::IsItemDeactivatedAfterEdit()) SaveConfig();
     if (ImGui::Checkbox("Minimize on launch", &g.minimizeOnLaunch)) SaveConfig();
 }
 
@@ -1066,7 +1049,7 @@ static void DrawPlayTab() {
             ImGui::PopFont();
         }
 
-        ImGui::TextColored(ui::Dim, "%s", g.useSteam ? "Steam - AppID 4000" : "Direct launch");
+        ImGui::TextColored(ui::Dim, "Direct launch");
 
         ImGui::Dummy(ImVec2(0, 4));
         ImGui::BeginDisabled(g.installing);
@@ -1402,7 +1385,7 @@ static void DrawAboutTab() {
     const auto pos = ImGui::GetCursorScreenPos();
     constexpr float side = 96;
     auto* draw = ImGui::GetWindowDrawList();
-    draw->AddRectFilled(pos, ImVec2(pos.x + side, pos.y + side), IM_COL32(0, 137, 224, 255), 12);
+    draw->AddRectFilled(pos, ImVec2(pos.x + side, pos.y + side), ui::AccentU, 12);
     ImGui::PushFont(g_logoFont);
     const auto size = ImGui::CalcTextSize("pgl");
     draw->AddText(ImVec2(pos.x + (side - size.x) / 2, pos.y + (side - size.y) / 2 - 2),
@@ -1537,16 +1520,16 @@ static void DrawApp() {
     ImGui::BeginChild("##topbar", ImVec2(0, 44), ImGuiChildFlags_None,
                       ImGuiWindowFlags_NoScrollbar);
     {
-        ImGui::SetCursorPos(ImVec2(14, 10));
+        ImGui::SetCursorPos(ImVec2(14, 9));
         const ImVec2 pos = ImGui::GetCursorScreenPos();
-        ImGui::Dummy(ImVec2(24, 24));
-        ImGui::GetWindowDrawList()->AddRectFilled(pos, ImVec2(pos.x + 24, pos.y + 24),
-                                                 ui::AccentU);
+        ImGui::Dummy(ImVec2(26, 26));
+        ImDrawList* topDraw = ImGui::GetWindowDrawList();
+        topDraw->AddRectFilled(pos, ImVec2(pos.x + 26, pos.y + 26), ui::AccentU, 7.0f);
         ImGui::PushFont(g_fontBold);
-        const ImVec2 letterSize = ImGui::CalcTextSize("P");
-        ImGui::GetWindowDrawList()->AddText(
-            ImVec2(pos.x + (24 - letterSize.x) * 0.5f, pos.y + (24 - letterSize.y) * 0.5f),
-            IM_COL32(255, 255, 255, 255), "P");
+        const ImVec2 letterSize = ImGui::CalcTextSize("pgl");
+        topDraw->AddText(
+            ImVec2(pos.x + (26 - letterSize.x) * 0.5f, pos.y + (26 - letterSize.y) * 0.5f),
+            IM_COL32(255, 255, 255, 255), "pgl");
         ImGui::PopFont();
 
         ImGui::SameLine(0, 10);

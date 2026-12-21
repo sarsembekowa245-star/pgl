@@ -48,6 +48,12 @@ FetchContent_MakeAvailable(imgui)
 find_package(OpenGL REQUIRED)
 find_package(Threads REQUIRED)
 
+if(WIN32)
+    enable_language(RC)
+    configure_file(assets/pgl.ico "${CMAKE_CURRENT_BINARY_DIR}/pgl.ico" COPYONLY)
+    configure_file(assets/pgl.rc "${CMAKE_CURRENT_BINARY_DIR}/pgl.rc" COPYONLY)
+endif()
+
 add_executable(pgl_launcher WIN32
     src/main.cpp
     ${imgui_SOURCE_DIR}/imgui.cpp
@@ -105,6 +111,7 @@ endif()
 
 if(WIN32)
     target_link_libraries(pgl_launcher PRIVATE shell32)
+    target_sources(pgl_launcher PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/pgl.rc")
 endif()
 
 if(MINGW)
