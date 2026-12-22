@@ -979,10 +979,13 @@ static void DrawFolderDialog() {
 
 // ------------------------------------------------------------------ tabs
 
-static void DrawLaunchControls() {
-    ImGui::SetNextItemWidth(-1);
-    ImGui::InputTextWithHint("##options", "Launch options", g.launchOptions, sizeof(g.launchOptions));
-    if (ImGui::IsItemDeactivatedAfterEdit()) SaveConfig();
+static void DrawLaunchControls(bool showOptions = true) {
+    if (showOptions) {
+        ImGui::SetNextItemWidth(-1);
+        ImGui::InputTextWithHint("##options", "Launch options", g.launchOptions,
+                                 sizeof(g.launchOptions));
+        if (ImGui::IsItemDeactivatedAfterEdit()) SaveConfig();
+    }
     if (ImGui::Checkbox("Minimize on launch", &g.minimizeOnLaunch)) SaveConfig();
 }
 
@@ -1077,13 +1080,28 @@ static void DrawPlayTab() {
 
     ImGui::Dummy(ImVec2(0, 10));
 
+    BeginPanel("##launch_options_play", ImVec2(0, 94));
+    ImGui::TextColored(ui::Muted, "Launch options");
+    ImGui::SetNextItemWidth(-1);
+    ImGui::InputTextWithHint("##play_options", "-dxlevel 95 -console", g.launchOptions,
+                             sizeof(g.launchOptions));
+    if (ImGui::IsItemDeactivatedAfterEdit()) SaveConfig();
+    ImGui::TextColored(ui::Dim,
+                       "Same as Garry's Mod -> Properties -> Launch Options in Steam.");
+    EndPanel();
+
+    ImGui::Dummy(ImVec2(0, 10));
+
     const float available = ImGui::GetContentRegionAvail().x;
     const float gap = 10.0f;
     const float leftWidth = (available - gap) * 0.55f;
 
     BeginPanel("##quick", ImVec2(leftWidth, 184));
     PanelTitle("Quick launch");
-    DrawLaunchControls();
+    ImGui::TextColored(ui::Dim, "Mode");
+    ImGui::TextUnformatted("Direct launch");
+    ImGui::Separator();
+    DrawLaunchControls(false);
     EndPanel();
 
     ImGui::SameLine(0, gap);

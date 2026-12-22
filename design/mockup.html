@@ -1058,16 +1058,21 @@
               </div>
             </div>
 
+            <div class="panel" style="margin-bottom: 12px">
+              <div class="panel-head">
+                <h3>Launch options</h3>
+                <span class="hint">Same as Steam → Garry's Mod → Properties</span>
+              </div>
+              <input class="input mono" id="launch-opts" value="-dxlevel 95 -console">
+            </div>
+
             <div class="grid-2">
               <div class="panel">
                 <div class="panel-head">
                   <h3>Quick launch</h3>
                   <span class="hint">Saved automatically</span>
                 </div>
-                <label class="mini-label" for="launch-opts">Launch options</label>
-                <input class="input mono" id="launch-opts" value="-dxlevel 95 -console">
                 <div class="checks">
-                  <label class="check"><input type="checkbox" class="js-use-steam"><span>Launch through Steam</span></label>
                   <label class="check"><input type="checkbox" checked><span>Minimize launcher when the game starts</span></label>
                 </div>
               </div>
@@ -1452,14 +1457,6 @@
     };
 
     let gameFound = true;
-
-    document.querySelectorAll(".js-use-steam").forEach(box => {
-      box.addEventListener("change", () => {
-        document.querySelectorAll(".js-use-steam").forEach(other => other.checked = box.checked);
-        document.getElementById("launch-mode").textContent = box.checked ? "Steam · AppID 4000" : "Direct launch";
-        document.querySelectorAll("#launch-opts, #launch-opts-2").forEach(input => input.disabled = box.checked);
-      });
-    });
 
     document.querySelectorAll('.nav-item').forEach(item => {
       item.addEventListener('click', () => {
